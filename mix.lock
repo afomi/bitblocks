@@ -78,5 +78,5 @@
   "websock": {:hex, :websock, "0.5.3", "2f69a6ebe810328555b6fe5c831a851f485e303a7c8ce6c5f675abeb20ebdadc", [:mix], [], "hexpm", "6105453d7fac22c712ad66fab1d45abdf049868f253cf719b625151460b8b453"},
   "websock_adapter": {:hex, :websock_adapter, "0.6.0", "73db5ab8aaefd1a876a97ce3e6afc96562625de69ef17a4e04426e034849d0b8", [:mix], [{:bandit, ">= 0.6.0", [hex: :bandit, repo: "hexpm", optional: true]}, {:plug, "~> 1.14", [hex: :plug, repo: "hexpm", optional: false]}, {:plug_cowboy, "~> 2.6", [hex: :plug_cowboy, repo: "hexpm", optional: true]}, {:websock, "~> 0.5", [hex: :websock, repo: "hexpm", optional: false]}], "hexpm", "50021a85bce8f203b086705d9e0c5415e2c7eb05d319111b0428fe71f9934617"},
   "webtransport": {:hex, :webtransport, "0.5.8", "5120bb57e10c5949a26f8f6cb308ffe9ceef01fe103d30c44a5d0497fd6aae68", [:rebar3], [{:h2, "~> 0.17.0", [hex: :h2, repo: "hexpm", optional: false]}, {:quic, "~> 2.7.0", [hex: :quic, repo: "hexpm", optional: false]}], "hexpm", "62f1075fb8ff3717b291971c541e888bc8aae1363e45226da0d310105e9bb24d"},
-  "x402_ex": {:git, "https://github.com/afomi/x402_ex.git", "c8e9b2eda39c95b6f616c3ec4ace591c25c01cbd", [tag: "v0.1.2"]},
+  "x402_ex": {:git, "https://github.com/afomi/x402_ex.git", "54cc12ecef11f0ec87d2cec6abc77d5846e4e1ce", [tag: "v0.1.3"]},
 }

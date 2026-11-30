@@ -172,8 +172,11 @@ It needs:
 
 - Stripe's approval for **Stablecoins and Crypto** (Dashboard → **Settings → Payment methods**); it shows Pending until Stripe approves it.
 - A live restricted key with **PaymentIntents: Write**, set as `STRIPE_SECRET_KEY` the same way as the sandbox key.
-- Coinbase Developer Platform (CDP) keys for the mainnet facilitator, set the same way.
-  x402_ex v0.1 can't sign CDP requests yet (`X402.Facilitator.CDP`), so this also waits on an x402_ex release that can; until then a mainnet payment fails closed, and `x402_status()` says so.
+- A Coinbase Developer Platform (CDP) Secret API Key for the mainnet facilitator (Ed25519, the default, or ECDSA), set in the secret as `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`, and `X402_FACILITATOR=cdp`.
+  x402_ex v0.1.3 signs each CDP request with its own short-lived JWT (`X402.Facilitator.CDP`); both variables are read from the environment on every call, never held in config.
+  `cdp` settles on Base mainnet only: on any other network, or with either variable unset, payments stay off and `x402_status()` names what's wrong, by variable name.
+- One live `/verify` call with the real key before taking money, since which claim forms CDP accepts is unconfirmed until then: a throwaway authorization is enough, and an `isValid: false` answer means the token was accepted, while a 401 means it was refused.
+  Record the result in x402_ex's `docs/SPEC_NOTES.md`; `x402_status()` repeats this note while `cdp` is set.
 - A live deposit address: step 1 again with `X402_NETWORK=eip155:8453` and the live key, then step 2 with the new address.
 - The price, which you set: `X402_PRICE_ATOMIC`, in USDC atomic units (a millionth of a USDC each).
 - Then `X402_NETWORK=eip155:8453` and a deploy, and `x402_status()` saying `missing: nothing`.
@@ -190,12 +193,14 @@ All in the bitblocks secret (`config/runtime.exs`), and off unless set:
 | `X402_PAY_TO` | none | the deposit address every offer pays |
 | `X402_NETWORK` | `eip155:84532` | Base Sepolia; `eip155:8453` is Base mainnet |
 | `X402_PRICE_ATOMIC` | set by Ryan | the price of one request, in USDC atomic units; `x402_status()` shows it |
-| `X402_FACILITATOR` | `x402org` | the public test facilitator; the only one x402_ex v0.1 can use (mainnet's CDP fails closed) |
+| `X402_FACILITATOR` | `x402org` | `x402org`, the public test facilitator, for Base Sepolia; `cdp`, Coinbase Developer Platform, for Base mainnet only (needs `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`); anything else keeps payments off |
 | `X402_PAID_PER_IP_PER_MINUTE` | `30` | paid attempts a minute from one IP, each a facilitator call |
 | `X402_PAID_SITE_PER_MINUTE` | `600` | paid attempts a minute site-wide, from every caller together |
 | `X402_PAID_PER_FAMILY_PER_MINUTE` | deprecated | read as `X402_PAID_SITE_PER_MINUTE` only when that is unset; drop it from the secret |
 | `STRIPE_SANDBOX_SECRET_KEY` | none | records payments on Base Sepolia |
 | `STRIPE_SECRET_KEY` | none | records payments on Base mainnet |
+| `CDP_API_KEY_ID` | none | the CDP API key's id, for `X402_FACILITATOR=cdp` |
+| `CDP_API_KEY_SECRET` | none | the CDP API key's secret, for `X402_FACILITATOR=cdp`; read on each facilitator call, never logged |
 
 The two paid-attempt caps also bound BSV payments on the same 402 (`docs/BSV_402.md`): both rails count against one per-IP and one site-wide bucket.
 

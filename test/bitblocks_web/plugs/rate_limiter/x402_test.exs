@@ -608,7 +608,116 @@ defmodule BitblocksWeb.Plugs.RateLimiter.X402Test do
       end)
 
       output = capture_io(fn -> Bitblocks.Release.x402_status() end)
-      assert output =~ "Base mainnet needs the CDP facilitator"
+      assert output =~ "Base mainnet needs X402_FACILITATOR=cdp"
+    end
+  end
+
+  describe "the CDP facilitator" do
+    # Obviously fake values: CDP is never called, and x402_ex reads these only
+    # when it signs a request.
+    @cdp_id "test-key-id-not-real"
+    @cdp_secret "test-secret-not-real"
+
+    setup do
+      saved =
+        for env <- ~w(CDP_API_KEY_ID CDP_API_KEY_SECRET STRIPE_SECRET_KEY),
+            do: {env, System.get_env(env)}
+
+      on_exit(fn ->
+        for {env, value} <- saved,
+            do: if(value, do: System.put_env(env, value), else: System.delete_env(env))
+      end)
+
+      System.put_env("STRIPE_SECRET_KEY", "rk_live_")
+      :ok
+    end
+
+    defp put_cdp_env(id, secret) do
+      if id, do: System.put_env("CDP_API_KEY_ID", id), else: System.delete_env("CDP_API_KEY_ID")
+
+      if secret,
+        do: System.put_env("CDP_API_KEY_SECRET", secret),
+        else: System.delete_env("CDP_API_KEY_SECRET")
+    end
+
+    test "is selected on Base mainnet with both key variables set, read from the environment per call" do
+      enable(network: "eip155:8453", facilitator: "cdp")
+      put_cdp_env(@cdp_id, @cdp_secret)
+
+      assert Pay.status() == :ok
+      assert Pay.enabled?()
+      assert Pay.missing() == []
+      assert Pay.facilitator_name() =~ "cdp (Coinbase Developer Platform, Base mainnet)"
+
+      assert {X402.Facilitator.CDP, opts} = Pay.facilitator()
+      assert Keyword.keys(opts) == [:key_id, :key_secret]
+      assert is_function(opts[:key_id], 0) and is_function(opts[:key_secret], 0)
+      # The secret is not in the opts themselves, only read when called.
+      refute inspect(opts) =~ @cdp_secret
+      assert opts[:key_id].() == @cdp_id
+      assert opts[:key_secret].() == @cdp_secret
+    end
+
+    test "is refused on Base Sepolia: payments stay off and the 402 carries no offer" do
+      enable(network: "eip155:84532", facilitator: "cdp")
+      put_cdp_env(@cdp_id, @cdp_secret)
+
+      assert Pay.status() == :cdp_needs_base_mainnet
+      refute Pay.enabled?()
+      assert Enum.any?(Pay.missing(), &(&1 =~ "settles on Base mainnet (eip155:8453) only"))
+
+      assert_raise ArgumentError, ~r/Base mainnet \(eip155:8453\) only/, fn ->
+        Pay.facilitator()
+      end
+
+      over_budget()
+      conn = request("/about")
+      assert conn.status == 402
+      assert get_resp_header(conn, "payment-required") == []
+      refute_received {:facilitator, _}
+    end
+
+    test "with a key variable missing, payments stay off and status names it, never a value" do
+      enable(network: "eip155:8453", facilitator: "cdp")
+      put_cdp_env(@cdp_id, nil)
+
+      assert Pay.status() == :cdp_keys_missing
+      refute Pay.enabled?()
+      assert Pay.cdp_env_missing() == ["CDP_API_KEY_SECRET"]
+
+      output = capture_io(fn -> assert Bitblocks.Release.x402_status() == :cdp_keys_missing end)
+
+      assert output =~ "x402: off (cdp_keys_missing)"
+      assert output =~ "CDP_API_KEY_SECRET is not set (X402_FACILITATOR=cdp needs it)"
+      refute output =~ "CDP_API_KEY_ID is not set"
+      refute output =~ @cdp_id
+      refute output =~ "rk_live_"
+
+      put_cdp_env(nil, nil)
+      output = capture_io(fn -> Bitblocks.Release.x402_status() end)
+      assert output =~ "CDP_API_KEY_ID is not set"
+      assert output =~ "CDP_API_KEY_SECRET is not set"
+    end
+
+    test "status says the live claim form is unconfirmed until one live call succeeds" do
+      enable(network: "eip155:8453", facilitator: "cdp")
+      put_cdp_env(@cdp_id, @cdp_secret)
+
+      output = capture_io(fn -> assert Bitblocks.Release.x402_status() == :ok end)
+
+      assert output =~ "x402: on"
+      assert output =~ "facilitator: cdp (Coinbase Developer Platform, Base mainnet)"
+      assert output =~ "claim form is unconfirmed until one live /verify call"
+      refute output =~ @cdp_id
+      refute output =~ @cdp_secret
+    end
+
+    test "an unknown facilitator name keeps payments off and is named" do
+      enable(facilitator: "coinbase")
+
+      assert Pay.status() == :unsupported_facilitator
+      assert Enum.any?(Pay.missing(), &(&1 =~ ~s(X402_FACILITATOR "coinbase" is not supported)))
+      assert_raise ArgumentError, ~r/use x402org or cdp/, fn -> Pay.facilitator() end
     end
   end
 
