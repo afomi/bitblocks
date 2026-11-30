@@ -31,7 +31,8 @@ defmodule BitblocksWeb.ElectionArchive do
 
   @doc """
   Builds the archive, reads it back, and returns what the page lists:
-  `%{archive_sha256, files: [%{path, size, sha256}], beside: [...]}`, or
+  `%{archive_sha256, folder, result_txid, files: [%{path, size, sha256}],
+  beside: [...]}`, `folder` being the name the zip unzips to, or
   `{:error, sentence}`.
   """
   @spec build(String.t(), keyword()) :: {:ok, map()} | {:error, String.t()}
@@ -41,6 +42,7 @@ defmodule BitblocksWeb.ElectionArchive do
         {:ok,
          %{
            archive_sha256: built.archive_sha256,
+           folder: built.folder,
            result_txid: built.result_txid,
            files: Enum.map(built.files, &listing/1),
            beside: Enum.map(built.beside, &listing/1)

@@ -78,7 +78,7 @@ defmodule Bitblocks.Elections.Compose do
 
   @doc """
   The election record's MAP `SET`, in the order Bitblocks writes it: `name`,
-  `number_elected`, `votes_allowed`, `candidates` (one JSON array of
+  `date` (the date voting closes as announced, `YYYY-MM-DD`), `number_elected`, `votes_allowed`, `candidates` (one JSON array of
   `{"id", "name"}`), `opens_at_height`, `closes_at_height`, `roll`,
   `roll_sha256`. Integers are decimal ASCII with no leading zeros.
 
@@ -106,6 +106,7 @@ defmodule Bitblocks.Elections.Compose do
 
     [
       {"name", election["name"]},
+      {"date", election["date"]},
       {"number_elected", Integer.to_string(election["number_elected"])},
       {"votes_allowed",
        Integer.to_string(election["votes_allowed"] || election["number_elected"])},

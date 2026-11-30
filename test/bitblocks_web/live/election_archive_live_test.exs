@@ -93,7 +93,7 @@ defmodule BitblocksWeb.ElectionArchiveLiveTest do
 
       conn = get(conn, href)
       assert conn.status == 200
-      folder = Archive.folder(s.election)
+      folder = "pba-board-2026-12-15"
       assert unzip(conn.resp_body)["#{folder}/index.html"] =~ txid
     end
 
@@ -105,7 +105,7 @@ defmodule BitblocksWeb.ElectionArchiveLiveTest do
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") |> hd() =~ "application/zip"
       assert get_resp_header(conn, "x-archive-sha256") == [plan.archive_sha256]
-      folder = Archive.folder(s.election)
+      folder = "pba-board-2026-12-15"
 
       assert get_resp_header(conn, "content-disposition") |> hd() =~
                ~s(filename="#{folder}.zip")

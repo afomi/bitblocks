@@ -19,12 +19,16 @@ defmodule Bitblocks.Elections do
   What a count can see is what our index holds, so every answer says how far
   that reaches: `complete_through` (every block stored), and, when a
   projection is given, how far its tip lane has read (`Bitblocks.TipLane`).
+
+  An election is named to people by its title and date (`title/1`, `slug/1`),
+  and `/elections` lists the ones an admin listed, newest date first
+  (`list_election/1`, `listed/0`).
   """
 
   import Ecto.Query
 
   alias Bitblocks.Chain.{Headers, MerkleProof, Transaction}
-  alias Bitblocks.Elections.{Count, Records}
+  alias Bitblocks.Elections.{Count, Draft, Listed, Records}
   alias Bitblocks.Projections.Projection
   alias Bitblocks.{Projections, Repo, Sync, TipLane, TxStore}
 
@@ -33,6 +37,7 @@ defmodule Bitblocks.Elections do
   # has its header in the archive.
   @depth 6
   @page 500
+  @listed_limit 500
   @default_max_scanned 50_000
 
   @doc "Blocks past `closes_at_height` before the archive: #{@depth}."
@@ -157,6 +162,99 @@ defmodule Bitblocks.Elections do
         where: t.txid == ^txid,
         select: %{height: t.block_height, block_hash: t.block_hash},
         limit: 1
+      )
+    )
+  end
+
+  # -- Dates and the list -----------------------------------------------------
+
+  @doc """
+  How an election is named to people: its name and its date, the day voting
+  closes as announced, as in "PBA Board · 2026-12-15". Takes the record's
+  fields (string keys) or a listed row.
+  """
+  @spec title(map()) :: String.t()
+  def title(%Listed{name: name, date: date}), do: "#{name} · #{Date.to_iso8601(date)}"
+  def title(%{"name" => name, "date" => date}) when is_binary(date), do: "#{name} · #{date}"
+  def title(%{"name" => name}), do: name
+
+  @doc """
+  A folder or file name for the election: its name as a slug, then its date,
+  as in `pba-board-2026-12-15`. A name with no a-z or 0-9 in it gives
+  `election-<date>`.
+  """
+  @spec slug(map()) :: String.t()
+  def slug(%{"name" => name, "date" => date}) do
+    case Draft.slug(name || "") do
+      "" -> "election-#{date}"
+      slug -> "#{slug}-#{date}"
+    end
+  end
+
+  @doc """
+  Lists a gathered election on `/elections` (`gather/2`'s answer): its
+  outpoint, name, date, administrator and window, as its record carries
+  them. Listing again updates the row, so it is safe to repeat.
+  """
+  @spec list(map()) :: {:ok, Listed.t()} | {:error, Ecto.Changeset.t()}
+  def list(%{election: outpoint, election_record: record, administrator: administrator}) do
+    fields = record.record.fields
+    now = DateTime.utc_now()
+
+    row = %Listed{
+      outpoint: outpoint,
+      name: fields["name"],
+      date: Date.from_iso8601!(fields["date"]),
+      administrator: administrator,
+      opens_at_height: fields["opens_at_height"],
+      closes_at_height: fields["closes_at_height"],
+      height: record.height,
+      inserted_at: now,
+      updated_at: now
+    }
+
+    Repo.insert(
+      row,
+      on_conflict:
+        {:replace,
+         [:name, :date, :administrator, :opens_at_height, :closes_at_height, :height, :updated_at]},
+      conflict_target: :outpoint,
+      returning: true
+    )
+  end
+
+  @doc """
+  Gathers the election at `outpoint` and lists it (`list/1`). A gather error
+  comes back as it is, and nothing is listed.
+  """
+  @spec list_election(String.t()) :: {:ok, Listed.t()} | {:error, term()}
+  def list_election(outpoint) do
+    with {:ok, gathered} <- gather(outpoint), do: list(gathered)
+  end
+
+  @doc "Takes the election at `outpoint` off `/elections`. Its record stays on chain."
+  @spec unlist_election(String.t()) :: :ok
+  def unlist_election(outpoint) when is_binary(outpoint) do
+    Repo.delete_all(from(l in Listed, where: l.outpoint == ^outpoint))
+    :ok
+  end
+
+  @doc "Whether the election at `outpoint` is listed on `/elections`."
+  @spec listed?(String.t()) :: boolean()
+  def listed?(outpoint) when is_binary(outpoint) do
+    Repo.exists?(from(l in Listed, where: l.outpoint == ^outpoint))
+  end
+
+  @doc """
+  The listed elections, newest date first; on one date, the later close
+  first, then by outpoint. Up to #{@listed_limit}.
+  """
+  @spec listed() :: [Listed.t()]
+  def listed do
+    Repo.all(
+      from(l in Listed,
+        order_by: [desc: l.date, desc: l.closes_at_height, asc: l.outpoint],
+        limit: @listed_limit
       )
     )
   end

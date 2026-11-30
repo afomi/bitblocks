@@ -61,6 +61,8 @@ defmodule Bitblocks.Elections.RecountTest do
     assert status == 0, out
     assert out =~ "Matches the published result."
     refute out =~ "Does not match"
+    assert out =~ "Election: PBA Board · 2026-12-15"
+    assert out =~ "Voting closed on 2026-12-15, as announced"
 
     # Every ballot, counted or with the rule it failed, then the tally.
     t = s.txids
@@ -85,7 +87,7 @@ defmodule Bitblocks.Elections.RecountTest do
     {:ok, %{bytes: zip}} = Archive.zip(Map.put(archive, :dir, dir))
     out_dir = Path.join(tmp, "unzipped")
     {:ok, _} = :zip.unzip(zip, cwd: String.to_charlist(out_dir))
-    folder = Path.join(out_dir, Archive.folder(archive.election))
+    folder = Path.join(out_dir, archive.folder)
 
     # As index.html says: from inside the folder, the tool beside the files.
     {out, status} =

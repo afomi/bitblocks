@@ -29,7 +29,7 @@ The AIP signature must cover every MAP field of the record, as `docs/BAP.md` alr
 It is one line to change: `config :bitblocks, :election_app` in `config/config.exs`, which `Bitblocks.Elections.Records.app/0` reads.
 The aim is one `app` for the format, with the tenant told apart by the administrator's key and the election's outpoint, so one projection filter finds every election.
 
-The field names follow Open Civic Data and NIST SP 1500-100 where they overlap: `name`, `number_elected` and `votes_allowed`.
+The field names follow Open Civic Data and NIST SP 1500-100 where they overlap: `name`, `date` (Open Civic Data's election `date`), `number_elected` and `votes_allowed`.
 They stay a draft until the first record is published.
 
 ### Encoding
@@ -37,6 +37,7 @@ They stay a draft until the first record is published.
 - A list (`choices`, `candidates`) is one JSON array in a single MAP value.
   MAP can't carry a list by repeating a key: `Bitblocks.MapParser` keeps only the last value of a repeated key.
 - An integer (`number_elected`, `votes_allowed`, every `*_at_height`) is decimal ASCII with no leading zeros, so `1000`, never `01000` or `1e3`.
+- A date (the election's `date`) is an ISO 8601 calendar date, `YYYY-MM-DD`, and a real one, so `2026-12-15`, never `15/12/2026`, `2026-12-15T18:00:00Z` or `2026-02-30`.
 - A candidate id is one or more of `a-z`, `0-9` and `-`, so it reads the same in a ballot, a URL and the lot.
 - An election is named by its record's outpoint, `<txid>.<vout>`, the txid as lowercase hex in display order.
   The election record carries no id of its own; a reader takes it from where the record sits, and hands it to the count as `election`.
@@ -50,7 +51,7 @@ Each record's `type` carries its version, so a later format can sit beside this 
 | Record | Signed by | Fields |
 |---|---|---|
 | Roll | the administrator's key | a JSON B:// file, `{"members": [...]}`, sorted and unique, with `type=roll_v1` in the same output; it names no election |
-| Election | the administrator's key | `type=election_v1`, `name`, `number_elected`, `votes_allowed` (optional, defaults to `number_elected`), `candidates` (a JSON array of `{"id", "name"}`), `opens_at_height`, `closes_at_height`, `roll` (the roll's outpoint), `roll_sha256` (over the roll's exact bytes on chain) |
+| Election | the administrator's key | `type=election_v1`, `name`, `date` (the date voting closes as announced, `YYYY-MM-DD`, UTC), `number_elected`, `votes_allowed` (optional, defaults to `number_elected`), `candidates` (a JSON array of `{"id", "name"}`), `opens_at_height`, `closes_at_height`, `roll` (the roll's outpoint), `roll_sha256` (over the roll's exact bytes on chain) |
 | Ballot | the member's key | `type=ballot_v1`, `election` (the election's outpoint), `choices` (a JSON array of candidate ids, at most `votes_allowed`) |
 | Result | the administrator's key | `type=result_v1`, `election`, `archive_sha256`, `closes_at_height`, `close_block_hash` |
 
@@ -59,6 +60,34 @@ The roll comes first, so the election can name it by outpoint and hash, and the 
 The election record and the roll must both confirm below `opens_at_height`, so the rules are fixed before the first ballot can count.
 
 The window is in block heights, not wall-clock time, so anyone can tell from headers alone whether a ballot was in time.
+
+### Dates and the list
+
+An organization runs many elections: PBA elects its board every year, and Modular City runs several.
+So every election carries a date a person can read, and is named by its title and that date wherever it is shown or archived: "PBA Board · 2026-12-15".
+
+- **Which date.** `date` is the day voting closes, as the administrator announces it, as a UTC calendar date.
+  It is the date people put on the notice and in their calendars, and the one that tells this year's board election from next year's.
+- **A label, never a rule.** The block-height window stays the authority for lateness; no rule reads `date`.
+  It isn't checked against the heights either, since blocks don't keep time; the administrator sets both, and `/elections/new` fills them in together.
+- **Required, and strict.** An `election_v1` without `date`, or with anything other than `YYYY-MM-DD` naming a real day, is refused with the field named: `Records` as `{:bad_field, "date", "a calendar date: YYYY-MM-DD"}` (or `{:missing_field, "date"}`), and the count as `date must be a calendar date: YYYY-MM-DD` (`Count.refusals/0`).
+  Integers keep their encoding rules as they are.
+- **Where it shows.** The title and heading of `/elections/<outpoint>` ("PBA Board · 2026-12-15"), a line on that page ("Voting closes on 2026-12-15, as announced."), the ballot check, `GET /api/v1/elections/:outpoint` (`date` and `title`), the archive page, `archive.json` (`name`, `date` and `folder`) and the recount's report.
+- **Archive naming.** The archive's folder, and the zip's name, is the title as a slug, then the date: `pba-board-2026-12-15` (`Elections.slug/1`, `Archive.folder/1`).
+  A name with no `a-z` or `0-9` in it gives `election-2026-12-15`.
+  The archive's content stays byte-identical for the same input: the name and date come from the record, never a clock.
+- **The list.** `/elections` lists the listed elections, newest date first (then the later close, then the outpoint), so an organization's elections read as a dated series, each with its window and the administrator's address.
+  An admin lists one with "List on /elections" on its page, or `Release.list_election/1` from the command line, and takes it off with "Take it off /elections" or `Release.unlist_election/1`.
+  Listing gathers the election first, so only one whose records check is listed, and the row (`listed_elections`, `Bitblocks.Elections.Listed`) copies the name, date, administrator and window from the record.
+  The record on chain stays the source, and an outpoint's record never changes.
+  Bitblocks lists rather than discovers: finding every `election_v1` would mean scanning every MAP tx, and a list an admin keeps can't be filled by anyone who publishes a record.
+
+No election record is on chain yet, so adding `date` is a free change to the draft format: the v0 vectors, the fixtures and the recount all gained it at once.
+
+```bash
+bin/bitblocks rpc 'Bitblocks.Release.list_election("<txid>.0") |> IO.inspect()'
+bin/bitblocks rpc 'Bitblocks.Release.unlist_election("<txid>.0")'
+```
 
 ### Who is on the roll
 
@@ -116,7 +145,7 @@ This is an open ballot: who voted for whom is public, which suits a membership b
 A secret ballot is out of scope for the dogfood.
 
 The count refuses an input that can't be a real election, rather than judging it (`Count.refusals/0` lists each refusal):
-an election id or roll that isn't an outpoint, a `roll_sha256` that isn't 64 lowercase hex characters, `number_elected` or `votes_allowed` below one, a candidate id outside `a-z`, `0-9` and `-`, duplicate candidate ids, heights that aren't integers, a window that closes before it opens, an election or roll that confirmed at or above `opens_at_height`, a roll whose members aren't strings, sorted and each once, a ballot without a txid or with a bad height or position, the same txid twice, or two ballots at one height and position.
+an election id or roll that isn't an outpoint, a `roll_sha256` that isn't 64 lowercase hex characters, a `date` that isn't a real `YYYY-MM-DD`, `number_elected` or `votes_allowed` below one, a candidate id outside `a-z`, `0-9` and `-`, duplicate candidate ids, heights that aren't integers, a window that closes before it opens, an election or roll that confirmed at or above `opens_at_height`, a roll whose members aren't strings, sorted and each once, a ballot without a txid or with a bad height or position, the same txid twice, or two ballots at one height and position.
 
 ### The test vectors
 
@@ -143,7 +172,7 @@ Bitblocks reads only: nothing here signs or sends.
 - **One output, one record.**
   A data output carries an optional B:// file, then the MAP `SET`, then the AIP section, apart by `|`.
   The signature counts only when it checks and covers every field of the B and MAP segments; for the roll, that includes the file.
-  Parsing is strict about the encoding (a key given twice, a leading zero or a list that isn't one JSON array is refused, with the field named) and leaves the election's own rules to the count, which refuses those with its reasons.
+  Parsing is strict about the encoding (a key given twice, a leading zero, a list that isn't one JSON array or a date that isn't `YYYY-MM-DD` is refused, with the field named) and leaves the election's own rules to the count, which refuses those with its reasons.
   An election, roll or result without a signature that counts is no record; a ballot without one is still a ballot, with `signer` null, so the count lists it as `no_signature`.
 - **Gathering.**
   `Elections.gather/2` reads the election by its outpoint, the roll by the outpoint the election names, and the ballots among the stored txs tagged `MAP` (the `protocols` GIN column), or matching a projection's filter when one is given, from the election's block to `closes_at_height + 6`.
@@ -167,9 +196,9 @@ bin/bitblocks rpc 'Bitblocks.Release.election_count("<txid>.0", projection: 1) |
 Built: `/elections/new`, for admins, where the administrator defines an election and sees its two records exactly as they'll be published (https://github.com/afomi/bitblocks/issues/136, steps 1 and 2).
 Bitblocks composes and never signs or sends a tx, as the Bitcom composer does (https://github.com/afomi/bitblocks/issues/23).
 
-- **The form** takes the title (`name`), seats (`number_elected`), votes per member (`votes_allowed`, blank for one per seat), the candidates, the roll's addresses and the window as `opens_at_height` and `closes_at_height`.
+- **The form** takes the title (`name`), the date voting closes (`date`, a date input, prefilled a week from today), seats (`number_elected`), votes per member (`votes_allowed`, blank for one per seat), the candidates, the roll's addresses and the window as `opens_at_height` and `closes_at_height`.
   It shows today's tip, the height our headers reach (`Sync.tip/0`).
-- **About a week** fills in the heights: opening 6 blocks after the tip, about an hour for both records to confirm, and running 1,008 blocks, ten minutes each, both ends counting (`Draft.week_window/1`).
+- **About a week** fills in the heights: opening 6 blocks after the tip, about an hour for both records to confirm, and running 1,008 blocks, ten minutes each, both ends counting (`Draft.week_window/1`), and sets the date a week from today (`Draft.week_date/1`).
   Under the heights, the page says how many blocks the window is and about how long, always "about", since blocks don't keep time.
 - **Candidates** go one per line, as `id: Name`, or the name alone, its id made from it (`Chen Wei` is `chen-wei`).
 - **The roll's addresses** go one per line (or apart by commas), each a mainnet P2PKH address; they're sorted, and each kept once.
@@ -243,7 +272,7 @@ Until then it is refused, naming how many blocks remain (`{:too_shallow, %{block
 
 | File | What it holds |
 |---|---|
-| `archive.json` | The index: the election's outpoint, `app`, the administrator's address, the roll's outpoint and sha256, the window, `close_block_hash`, the headers' range, the recount tool and its guide (`recount`), and every record in chain order (`kind`, `txid`, `vout`, `height`, `position`, `block_hash`, `signer`, and its `tx` and `proof` files) |
+| `archive.json` | The index: the election's outpoint, its `name`, `date` and `folder`, `app`, the administrator's address, the roll's outpoint and sha256, the window, `close_block_hash`, the headers' range, the recount tool and its guide (`recount`), and every record in chain order (`kind`, `txid`, `vout`, `height`, `position`, `block_hash`, `signer`, and its `tx` and `proof` files) |
 | `count.json` | `input`, exactly what `count/4` was given (`election`, `roll`, `ballots`, `close_block_hash`), and `result`, what it returned |
 | `roll.json` | The roll file, its exact bytes on chain |
 | `headers.bin` | One 80-byte block header per height, from the roll's block (at or below the election's) to `closes_at_height + 6`, in height order |
@@ -274,7 +303,7 @@ The recount checks only the files the manifest lists, so the three beside it nev
 ### The archive page
 
 `index.html` is one self-contained page, HTML and CSS only, with no script and nothing fetched, so it works from a folder on a laptop or from any static host, and stays up when Bitblocks is down (https://github.com/afomi/bitblocks/issues/138).
-It shows the election's name, the winners, the tally (each candidate's votes, and whether elected), how many ballots counted, `archive_sha256`, the closing block's hash, and the result record's txid, or "Result record not published yet".
+It shows the election's name and date as its title, the winners, the tally (each candidate's votes, and whether elected), how many ballots counted, `archive_sha256`, the closing block's hash, and the result record's txid, or "Result record not published yet".
 "Recount it yourself" links `recount.html` and `recount.py` beside it, and gives the command to run from inside the folder, `python3 -I recount.py . --archive-sha256 <archive_sha256>` (`-I`, so Python loads nothing else from the folder).
 It follows DESIGN.md's light look with the guide's colours, and reads no clock, so the same archive gives the same page.
 
@@ -290,7 +319,7 @@ Built: on `/elections/<outpoint>`, admins get "The archive" (https://github.com/
 - **Once it can**, "Build the archive" runs `Archive.build/3` into a fresh temporary directory, reads each file back against its sha256, and lists every file with its size and sha256, the three beside the manifest apart, and `archive_sha256`.
   The directory is removed after.
 - **"Download the archive (.zip)"** is `GET /elections/<outpoint>/archive.zip?sha256=<archive_sha256>`, admins only.
-  It builds again (the same chain gives the same files) and zips every file in the manifest and the three beside it, under one folder `election-<txid>-<vout>/`, each entry dated 1980-01-01, so the same archive gives the same zip, byte for byte (`Archive.zip/1`).
+  It builds again (the same chain gives the same files) and zips every file in the manifest and the three beside it, under one folder named for the election and its date, `pba-board-2026-12-15/` (see "Dates and the list"), each entry dated 1980-01-01, so the same archive gives the same zip, byte for byte (`Archive.zip/1`).
   When the archive now hashes to something other than the `sha256` shown (a reorg can do that), it answers a 409 saying so, never a different zip; a refusal is a 409 with the same sentence as the page.
 - **Bounded**: each build runs under `:election_archive_timeout_ms` (20 seconds), and a timeout or failure is a sentence on the page.
   An election's archive is a few dozen small files and builds in well under a second, so it needs no job queue.
@@ -323,8 +352,8 @@ Both are static files in `priv/static/elections/`, so an administrator can copy 
 Python, because it is already on every Mac and Linux machine and a free install on Windows, and a single readable file is something an observer can check before running.
 
 ```bash
-python3 recount.py pba-2026 --archive-sha256 <archive_sha256 from the result record>
-python3 recount.py pba-2026 --result-tx result.hex      # the result record's tx, raw or hex: its signature, archive_sha256 and close_block_hash too
+python3 recount.py pba-board-2026-12-15 --archive-sha256 <archive_sha256 from the result record>
+python3 recount.py pba-board-2026-12-15 --result-tx result.hex      # the result record's tx, raw or hex: its signature, archive_sha256 and close_block_hash too
 python3 recount.py --self-test election_count_v0.json   # the counting rule's vectors
 ```
 
@@ -332,7 +361,7 @@ It makes no network calls, and runs the five steps above in order, then compares
 The records are re-read from the tx bytes, with the same parsing and AIP rules as `Bitblocks.Elections.Records`, and the count's input is rebuilt from them, never taken from `count.json`.
 A signature checks as a wallet makes it: the key recovered from it, compressed or not as its header byte says, must hash to the signer's address, over the Bitcoin Signed Message digest.
 For a message of exactly 253 bytes both tools also take bsv-ex's digest, which frames that length as one byte rather than `fd fd 00`, so a record signed with `BSV.Message` still counts (`Bitblocks.Aip`, `test/bitblocks/aip_test.exs`).
-It prints every ballot as counted or with the rule it failed, the tally and the winners, then "Matches the published result", and exits 0.
+It prints the election as "Election: PBA Board · 2026-12-15", re-read from the election tx's bytes and checked against `archive.json`, then every ballot as counted or with the rule it failed, the tally and the winners, then "Matches the published result", and exits 0.
 When a check fails it names each file or tx, prints no tally and exits 1; a usage mistake exits 2.
 It prints the hash of the closing block and of the archive's last block, so the observer can tie the headers to the real chain on any explorer or node, and it says so when the headers' targets are easier than mainnet allows (a test chain).
 
@@ -351,12 +380,13 @@ Exists:
 - **Current data**, built and dormant: our index stops near block 389,000, and an election happens at the tip, so a tip lane keeps the election projection's slice current, each new block read once and only the matching txs (and spends of their outputs) kept (https://github.com/afomi/bitblocks/issues/139, `Bitblocks.TipLane`, `docs/SYNCING.md`).
   It runs once an operator starts it with `Release.start_tip_lane/2`.
 - The record parsers, gathering from our index, the live count and the archive writer, CLI and context only (above).
-- The read-only live page and open API: `/elections`, `/elections/<outpoint>` and `GET /api/v1/elections/:outpoint`, both from `Elections.gather/2` then `Elections.count/1`.
+- The read-only live page and open API: `/elections` (the listed elections, newest date first), `/elections/<outpoint>` and `GET /api/v1/elections/:outpoint`, both from `Elections.gather/2` then `Elections.count/1`.
 - "Did my ballot count?" on the election's page, and `GET /api/v1/elections/:outpoint/ballots/:query`, from the same count (above).
   Bitblocks still does not sign or send a ballot.
 - The recount tool and its guide, static files at `/elections/recount.py` and `/elections/recount.html` (above).
 
 - `/elections/new`, which composes the roll and election records, unsigned, with a `createAction` request for each (above).
+- A `date` on every election, shown wherever it is named, archive folders named by title and date, and "List on /elections" for admins (above, "Dates and the list").
 - "Build the archive" on the election's page, for admins, with the zip download and the static archive page inside it (above).
 
 Not built:

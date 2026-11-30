@@ -25,7 +25,7 @@ defmodule Bitblocks.Elections.Draft do
   # Blocks between the tip and the open, for both records to confirm.
   @lead 6
 
-  @fields ~w(name number_elected votes_allowed candidates members opens_at_height closes_at_height)
+  @fields ~w(name date number_elected votes_allowed candidates members opens_at_height closes_at_height)
 
   @type t :: %{
           election: map(),
@@ -64,6 +64,13 @@ defmodule Bitblocks.Elections.Draft do
   end
 
   @doc """
+  The date a window of about a week closes, from `today`: seven days on, as
+  `YYYY-MM-DD`, to prefill the form's `date` beside `week_window/1`.
+  """
+  @spec week_date(Date.t()) :: String.t()
+  def week_date(%Date{} = today), do: today |> Date.add(7) |> Date.to_iso8601()
+
+  @doc """
   Reads and checks the form. Returns `{:ok, draft}` or `{:error, errors}`,
   errors being plain sentences by field.
   """
@@ -92,6 +99,14 @@ defmodule Bitblocks.Elections.Draft do
 
   defp read("name", ""), do: {:error, "Give the election a name."}
   defp read("name", name), do: {:ok, name}
+
+  defp read("date", ""), do: {:error, "Enter the date voting closes, as YYYY-MM-DD."}
+
+  defp read("date", text) do
+    if Count.date?(text),
+      do: {:ok, text},
+      else: {:error, "Enter the date voting closes as a real date, YYYY-MM-DD."}
+  end
 
   defp read("number_elected", ""), do: {:error, "Enter how many seats are up."}
   defp read("number_elected", text), do: whole(text, "seats")
@@ -168,6 +183,7 @@ defmodule Bitblocks.Elections.Draft do
   def slug(name) do
     name
     |> String.normalize(:nfd)
+    |> String.replace(~r/\p{Mn}/u, "")
     |> String.downcase()
     |> String.replace(~r/[^a-z0-9]+/, "-")
     |> String.trim("-")
@@ -188,6 +204,7 @@ defmodule Bitblocks.Elections.Draft do
   @good %{
     "election" => @placeholder,
     "name" => "x",
+    "date" => "2026-01-01",
     "number_elected" => 1,
     "candidates" => [%{"id" => "x", "name" => "x"}],
     "opens_at_height" => 1,
@@ -238,6 +255,7 @@ defmodule Bitblocks.Elections.Draft do
     case detail do
       "number_elected" <> _ -> "number_elected"
       "votes_allowed" <> _ -> "votes_allowed"
+      "date" <> _ -> "date"
       "candidate" <> _ -> "candidates"
       "opens_at_height and closes_at_height" <> _ -> "opens_at_height"
       "closes_at_height is before" <> _ -> "closes_at_height"
@@ -260,6 +278,9 @@ defmodule Bitblocks.Elections.Draft do
 
       "votes_allowed" <> _ ->
         "Votes per member must be 1 or more."
+
+      "date" <> _ ->
+        "Enter the date voting closes as a real date, YYYY-MM-DD."
 
       "candidates must be a list" <> _ ->
         "Each candidate needs an id."
@@ -317,6 +338,7 @@ defmodule Bitblocks.Elections.Draft do
     election =
       %{
         "name" => values["name"],
+        "date" => values["date"],
         "number_elected" => values["number_elected"],
         "votes_allowed" => values["votes_allowed"] || values["number_elected"],
         "candidates" => values["candidates"],

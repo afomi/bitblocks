@@ -12,7 +12,7 @@ defmodule BitblocksWeb.ElectionNewLiveTest do
   import Bitblocks.ChainFixtures
   import Bitblocks.ElectionFixtures, only: [key: 0]
 
-  alias Bitblocks.Elections.Compose
+  alias Bitblocks.Elections.{Compose, Draft}
 
   @tip 975_000
 
@@ -25,7 +25,8 @@ defmodule BitblocksWeb.ElectionNewLiveTest do
   defp pba(members, overrides \\ %{}) do
     Map.merge(
       %{
-        "name" => "PBA Board 2026",
+        "name" => "PBA Board",
+        "date" => "2026-12-15",
         "number_elected" => "3",
         "votes_allowed" => "",
         "candidates" => "Ada Okafor\nBea Lindqvist\nChen Wei\nDara Byrne\nEli Moreau",
@@ -74,6 +75,7 @@ defmodule BitblocksWeb.ElectionNewLiveTest do
     assert has_element?(view, ~s(#election_closes_at_height[value="976014"]))
     assert has_element?(view, "#election-window", "1,008")
     assert has_element?(view, "#election-window", "about 7 days")
+    assert has_element?(view, ~s(#election_date[value="#{Draft.week_date(Date.utc_today())}"]))
   end
 
   test "step 2: the roll and the election as they'll be published, and Sign in your wallet", %{

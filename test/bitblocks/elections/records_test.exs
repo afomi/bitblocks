@@ -29,7 +29,8 @@ defmodule Bitblocks.Elections.RecordsTest do
       assert record.signature_error == nil
 
       assert record.fields == %{
-               "name" => "PBA Board 2026",
+               "name" => "PBA Board",
+               "date" => "2026-12-15",
                "number_elected" => 2,
                "votes_allowed" => 2,
                "candidates" => [
@@ -83,6 +84,21 @@ defmodule Bitblocks.Elections.RecordsTest do
         assert parse(output(fields, admin)) ==
                  {:error, {:bad_field, "opens_at_height", "decimal ASCII with no leading zeros"}}
       end
+    end
+
+    test "the date is a real calendar date, YYYY-MM-DD, and required", %{admin: admin} do
+      for bad <- ["2026-12-15T18:00:00Z", "15/12/2026", "2026-2-3", "20261215", "2026-02-30", ""] do
+        fields = election_fields({@roll, @sha}, %{"date" => bad})
+
+        assert parse(output(fields, admin)) ==
+                 {:error, {:bad_field, "date", "a calendar date: YYYY-MM-DD"}}
+      end
+
+      fields = election_fields({@roll, @sha}, %{"date" => nil})
+      assert parse(output(fields, admin)) == {:error, {:missing_field, "date"}}
+
+      fields = election_fields({@roll, @sha}, %{"date" => "2028-02-29"})
+      assert {:ok, %{fields: %{"date" => "2028-02-29"}}} = parse(output(fields, admin))
     end
 
     test "a list is one JSON array", %{admin: admin} do
@@ -171,6 +187,7 @@ defmodule Bitblocks.Elections.RecordsTest do
 
       election = %{
         "election" => @election,
+        "date" => "2026-12-15",
         "number_elected" => 1,
         "candidates" => [%{"id" => "alice"}],
         "opens_at_height" => 1,

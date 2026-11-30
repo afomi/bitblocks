@@ -14,7 +14,9 @@ defmodule Bitblocks.Elections.Count do
   strings already read as integers:
 
     * election: `"election"` (its id: the election record's outpoint,
-      `<txid>.<vout>`), `"name"`, `"number_elected"`, `"votes_allowed"`
+      `<txid>.<vout>`), `"name"`, `"date"` (the date voting closes as
+      announced, `YYYY-MM-DD`; a label for people, never a rule),
+      `"number_elected"`, `"votes_allowed"`
       (optional, defaults to `"number_elected"`), `"candidates"` (each `"id"`
       of `a-z`, `0-9` and `-`, and `"name"`), `"opens_at_height"`,
       `"closes_at_height"`, `"roll"` (the roll file's outpoint), `"roll_sha256"`
@@ -119,6 +121,7 @@ defmodule Bitblocks.Elections.Count do
   @e_candidate_unique "candidate ids must be unique"
   @e_roll_outpoint "roll must be the roll file's outpoint: <txid>.<vout>"
   @e_roll_sha256 "roll_sha256 must be 64 lowercase hex characters"
+  @e_date "date must be a calendar date: YYYY-MM-DD"
   @e_heights "opens_at_height and closes_at_height must be non-negative integers"
   @e_backwards "closes_at_height is before opens_at_height"
   @e_election_height "the election record must confirm below opens_at_height"
@@ -144,6 +147,7 @@ defmodule Bitblocks.Elections.Count do
     {:invalid_election, @e_candidate_unique},
     {:invalid_election, @e_roll_outpoint},
     {:invalid_election, @e_roll_sha256},
+    {:invalid_election, @e_date},
     {:invalid_election, @e_heights},
     {:invalid_election, @e_backwards},
     {:invalid_election, @e_election_height},
@@ -163,6 +167,7 @@ defmodule Bitblocks.Elections.Count do
   @outpoint ~r/\A[0-9a-f]{64}\.(0|[1-9][0-9]*)\z/
   @candidate_id ~r/\A[a-z0-9-]+\z/
   @sha256_hex ~r/\A[0-9a-f]{64}\z/
+  @date ~r/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/
 
   @doc "Every rule a ballot can fail, in the order they're applied."
   @spec rules() :: [rule()]
@@ -224,6 +229,9 @@ defmodule Bitblocks.Elections.Count do
       not (is_binary(e["roll_sha256"]) and Regex.match?(@sha256_hex, e["roll_sha256"])) ->
         election_error(@e_roll_sha256)
 
+      not date?(e["date"]) ->
+        election_error(@e_date)
+
       not (height?(e["opens_at_height"]) and height?(e["closes_at_height"])) ->
         election_error(@e_heights)
 
@@ -259,6 +267,16 @@ defmodule Bitblocks.Elections.Count do
   defp outpoint?(value), do: is_binary(value) and Regex.match?(@outpoint, value)
   defp pos_integer?(value), do: is_integer(value) and value > 0
   defp height?(value), do: is_integer(value) and value >= 0
+
+  @doc """
+  Whether `value` is a calendar date written `YYYY-MM-DD` (ISO 8601, four
+  digit year), and a real one: `2026-02-30` is not.
+  """
+  @spec date?(term()) :: boolean()
+  def date?(value) when is_binary(value),
+    do: Regex.match?(@date, value) and match?({:ok, _}, Date.from_iso8601(value))
+
+  def date?(_value), do: false
 
   # A record's own height is optional; when given, it must be below the open.
   defp confirms_before?(record, opens_at_height) do

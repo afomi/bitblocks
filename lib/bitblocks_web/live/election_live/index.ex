@@ -1,10 +1,14 @@
 defmodule BitblocksWeb.ElectionLive.Index do
   @moduledoc """
-  `/elections`: open an election by the outpoint of its record.
-  Bitblocks reads the chain and does not cast a vote.
+  `/elections`: the listed elections, newest date first, each named by its
+  title and date ("PBA Board · 2026-12-15"), so an organization's elections
+  read as a dated series (`Elections.listed/0`); and any election opened by
+  the outpoint of its record. Bitblocks reads the chain and does not cast a
+  vote.
   """
   use BitblocksWeb, :live_view
 
+  alias Bitblocks.Elections
   alias BitblocksWeb.ElectionCount
   alias BitblocksWeb.Seo
 
@@ -16,10 +20,11 @@ defmodule BitblocksWeb.ElectionLive.Index do
        Seo.public_page(
          page_title: "Elections",
          meta_description:
-           "Open an election by its record's outpoint. Bitblocks reads the chain and does not cast a vote.",
+           "Elections recorded on Bitcoin SV, newest first, each with its live count. Bitblocks reads the chain and does not cast a vote.",
          canonical_path: "/elections"
        )
      )
+     |> assign(:elections, Elections.listed())
      |> assign(:error, nil)}
   end
 
