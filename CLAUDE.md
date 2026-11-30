@@ -182,7 +182,8 @@ GET /api/v1/status/derivations` shows the versions and latest runs.
 - AI crawlers with no key or session (`RateLimiter.AiCrawlers`, by user agent; not Googlebot or Bingbot): one budget per crawler family across all its IPs, and past it a 402 pointing at `/pricing#crawlers` (#107).
 - Everyone with no key and no session, crawler or not, also shares one site-wide budget (`RATE_LIMIT_ANONYMOUS_SITE_PER_MINUTE`, 300), and past it gets the same 402: reading at scale takes a key, a key is free to get, and heavy use is paid.
   The 402 is a doorway (`BitblocksWeb.PaymentRequiredHTML`): sign in with GitHub, a free key by signing a challenge (`/start`), plans (`/pricing#crawlers`), and x402 for agents and BSV (BRC-121) for wallets, each when on.
-  The doorway pages are never refused past a shared budget: `/pricing`, `/contact`, `/terms`, `/sign-in`, `/auth/*`, `/start*`, `/api/v1/status*`, `/api/v1/keys*`, `/webhooks/*` (`RateLimiter.always_open?/1`).
+  The doorway pages are never refused past a shared budget: the homepage `/` (an exact match), `/pricing`, `/contact`, `/terms`, `/sign-in`, `/auth/*`, `/start*`, `/api/v1/status*`, `/api/v1/keys*`, `/webhooks/*` (`RateLimiter.always_open?/1`).
+  They don't spend the shared anonymous budget; a crawler family's budget still counts them but serves them past it, and the IP's own budget still guards them.
 - Signed in with GitHub: `/status`, `/syncing`, and the raw tx download.
 - Admin: everything in the router's `:admin` scope, including the `/transactions` list, plus the chain-scrubber tiles.
   An admin is a GitHub user whose row is marked admin (`users.admin`, keyed by their GitHub numeric id; set with `bin/bitblocks rpc 'Bitblocks.Release.set_admin("afomi", true)'`).

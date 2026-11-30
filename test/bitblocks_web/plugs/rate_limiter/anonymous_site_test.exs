@@ -167,6 +167,39 @@ defmodule BitblocksWeb.Plugs.RateLimiter.AnonymousSiteTest do
       for n <- 1..5, do: assert(request("/pricing", ip(n)).status == 200)
       spend()
     end
+
+    test "the homepage is served, as an exact match, while every other page is refused" do
+      spend()
+
+      assert request("/", ip(10)).status == 200
+      # The query string isn't part of path_info, so this is still /.
+      assert request("/?foo=bar", ip(11)).status == 200
+
+      assert request("/blocks/170", ip(12)).status == 402
+      assert request("/x", ip(13)).status == 402
+      assert request("/about", ip(14)).status == 402
+    end
+
+    test "and homepage requests don't spend it" do
+      for n <- 1..5, do: assert(request("/", ip(n)).status == 200)
+      spend()
+      assert request("/about", ip(4)).status == 402
+    end
+
+    test "a crawler family's own budget still counts the homepage, and serves it past that budget like every doorway page" do
+      put_limits(max_requests: 100, anonymous_site_max_requests: 0, ai_crawler_max_requests: 2)
+
+      # Two homepage visits spend the family's whole budget...
+      assert request("/", ip(1), ua: @meta_ua).status == 200
+      assert request("/", ip(2), ua: @meta_ua).status == 200
+      assert request("/about", ip(3), ua: @meta_ua).status == 402
+
+      # ...and past it the homepage, like /pricing, is still served.
+      conn = request("/", ip(4), ua: @meta_ua)
+      assert conn.status == 200
+      assert get_resp_header(conn, "x-ratelimit-remaining") == ["0"]
+      assert request("/pricing", ip(5), ua: @meta_ua).status == 200
+    end
   end
 
   describe "the 402 is a doorway" do

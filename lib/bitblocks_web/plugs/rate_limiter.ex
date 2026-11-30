@@ -99,9 +99,11 @@ defmodule BitblocksWeb.Plugs.RateLimiter do
   for the request with x402 when that's on.
 
   Past a shared budget, the doorway pages are still served (`always_open?/1`):
-  `/pricing`, `/contact`, `/terms`, `/sign-in`, `/auth/*`, `/start*`,
-  `/api/v1/status*`, `/api/v1/keys*` and `/webhooks/*`. They don't spend the
-  shared anonymous budget; a crawler family's still counts them.
+  the homepage `/` (an exact match, so a first-time visitor sees what Bitblocks
+  is and the ways in), `/pricing`, `/contact`, `/terms`, `/sign-in`, `/auth/*`,
+  `/start*`, `/api/v1/status*`, `/api/v1/keys*` and `/webhooks/*`. They don't
+  spend the shared anonymous budget; a crawler family's still counts them, and
+  the IP's own budget still guards them.
 
   ## Paying with x402
 
@@ -415,11 +417,15 @@ defmodule BitblocksWeb.Plugs.RateLimiter do
   ]
 
   @doc """
-  True for a doorway page, never refused by a shared budget: `/pricing`,
-  `/contact`, `/terms`, `/sign-in`, `/auth/*`, `/start*`, `/api/v1/status*`,
-  `/api/v1/keys*` and `/webhooks/*`.
+  True for a doorway page, never refused by a shared budget: the homepage `/`,
+  `/pricing`, `/contact`, `/terms`, `/sign-in`, `/auth/*`, `/start*`,
+  `/api/v1/status*`, `/api/v1/keys*` and `/webhooks/*`.
   """
   @spec always_open?(Plug.Conn.t()) :: boolean()
+  # The homepage, as an exact match. Never `[]` in @doorway: the prefix match
+  # below would take every path, since every path begins with `[]`.
+  def always_open?(%Plug.Conn{path_info: []}), do: true
+
   def always_open?(%Plug.Conn{path_info: path}) do
     Enum.any?(@doorway, fn prefix -> Enum.take(path, length(prefix)) == prefix end)
   end
