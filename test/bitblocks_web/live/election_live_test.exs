@@ -43,7 +43,7 @@ defmodule BitblocksWeb.ElectionLiveTest do
   test "shows the tally and why the outsider ballot was not counted", %{conn: conn, s: s} do
     {:ok, view, html} = live(conn, ~p"/elections/#{s.election}")
 
-    assert html =~ "PBA Board 2026"
+    assert html =~ "PBA Board"
     assert html =~ "Beta"
     assert html =~ "The record format is a draft."
     assert html =~ "This count is final."

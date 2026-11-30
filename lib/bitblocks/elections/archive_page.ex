@@ -33,6 +33,8 @@ defmodule Bitblocks.Elections.ArchivePage do
 
     page(%{
       name: election["name"],
+      date: election["date"],
+      title: Bitblocks.Elections.title(election),
       election: election["election"],
       number_elected: election["number_elected"],
       opens_at_height: election["opens_at_height"],

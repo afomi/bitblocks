@@ -35,6 +35,8 @@ defmodule BitblocksWeb.ElectionCount do
       data: %{
         election: count.election,
         name: count.name,
+        date: count.date,
+        title: count.title,
         number_elected: count.number_elected,
         votes_allowed: count.votes_allowed,
         opens_at_height: count.opens_at_height,
@@ -125,6 +127,7 @@ defmodule BitblocksWeb.ElectionCount do
       data:
         Map.merge(data, %{
           election: count.election,
+          title: count.title,
           roll_txid: count.roll_txid,
           opens_at_height: count.opens_at_height,
           closes_at_height: count.closes_at_height,
@@ -519,6 +522,8 @@ defmodule BitblocksWeb.ElectionCount do
     %{
       election: gathered.election,
       name: election["name"],
+      date: election["date"],
+      title: Elections.title(election),
       number_elected: election["number_elected"],
       votes_allowed: Map.get(election, "votes_allowed", election["number_elected"]),
       opens_at_height: election["opens_at_height"],

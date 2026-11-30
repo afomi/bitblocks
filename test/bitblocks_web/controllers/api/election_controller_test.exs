@@ -17,7 +17,9 @@ defmodule BitblocksWeb.Api.ElectionControllerTest do
     data = body["data"]
 
     assert data["counted"] == answer.count.counted
-    assert data["name"] == "PBA Board 2026"
+    assert data["name"] == "PBA Board"
+    assert data["date"] == "2026-12-15"
+    assert data["title"] == "PBA Board · 2026-12-15"
     assert data["number_elected"] == 2
     assert data["votes_allowed"] == 2
     assert data["opens_at_height"] == 12

@@ -15,7 +15,8 @@ defmodule Bitblocks.Elections.DraftTest do
   defp params(overrides \\ %{}) do
     Map.merge(
       %{
-        "name" => "PBA Board 2026",
+        "name" => "PBA Board",
+        "date" => "2026-12-15",
         "number_elected" => "2",
         "votes_allowed" => "",
         "candidates" => "Alice\nBob\nCarol",
@@ -36,6 +37,30 @@ defmodule Bitblocks.Elections.DraftTest do
     assert {:ok, draft} = Draft.parse(params(), @tip)
     assert draft.election["votes_allowed"] == 2
     refute draft.votes_allowed_given
+  end
+
+  test "the date is required, a real YYYY-MM-DD, and goes into the election" do
+    assert {:ok, draft} = Draft.parse(params(), @tip)
+    assert draft.election["date"] == "2026-12-15"
+
+    assert errors(%{"date" => ""})["date"] == ["Enter the date voting closes, as YYYY-MM-DD."]
+
+    for bad <- ["15/12/2026", "2026-12-15T18:00", "2026-02-30"] do
+      assert errors(%{"date" => bad})["date"] ==
+               ["Enter the date voting closes as a real date, YYYY-MM-DD."]
+    end
+
+    assert Draft.field({:invalid_election, "date must be a calendar date: YYYY-MM-DD"}) == "date"
+  end
+
+  test "about a week's date is seven days on" do
+    assert Draft.week_date(~D[2026-11-30]) == "2026-12-07"
+    assert Draft.week_date(~D[2026-12-28]) == "2027-01-04"
+  end
+
+  test "a candidate's id drops accents rather than splitting on them" do
+    assert Draft.slug("Zoë Ölander") == "zoe-olander"
+    assert Draft.slug("Chen Wei") == "chen-wei"
   end
 
   test "every count refusal of an election or roll has plain words and a field" do

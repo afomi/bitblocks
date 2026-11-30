@@ -17,6 +17,55 @@
     Bitblocks reads the chain and does not cast a vote.
   </p>
 
+  <section
+    id="elections-listed"
+    aria-labelledby="elections-listed-heading"
+    class="mb-8"
+  >
+    <h2
+      id="elections-listed-heading"
+      class="mb-1 text-xl font-semibold text-gray-900 dark:text-white"
+    >
+      Listed elections
+    </h2>
+    <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">
+      Newest first, by the date voting closes.
+    </p>
+    <p
+      :if={@elections == []}
+      id="elections-none"
+      class="text-gray-700 dark:text-gray-300"
+    >
+      No elections are listed yet.
+      Open one by its outpoint below.
+    </p>
+    <ol
+      :if={@elections != []}
+      class="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800"
+    >
+      <li
+        :for={election <- @elections}
+        id={"listed-" <> String.replace(election.outpoint, ".", "-")}
+        class="p-4"
+      >
+        <.link
+          navigate={~p"/elections/#{election.outpoint}"}
+          class="font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
+        >
+          {Elections.title(election)}
+        </.link>
+        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          Ballots count in blocks
+          <span class="font-mono tabular-nums">{election.opens_at_height}</span>
+          through <span class="font-mono tabular-nums">{election.closes_at_height}</span>.
+        </p>
+        <p class="mt-1 break-all font-mono text-xs text-gray-600 dark:text-gray-400">
+          Signed by {election.administrator}
+        </p>
+      </li>
+    </ol>
+  </section>
+
   <form
     id="election-open"
     phx-submit="open"

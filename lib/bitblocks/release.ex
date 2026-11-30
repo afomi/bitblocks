@@ -1881,6 +1881,21 @@ defmodule Bitblocks.Release do
   def election_count(outpoint, opts \\ []), do: Bitblocks.Elections.count_now(outpoint, opts)
 
   @doc """
+  Lists the election at `outpoint` on `/elections`, under its name and date
+  (`Bitblocks.Elections.list_election/1`), as "List on /elections" on its
+  page does for an admin. Gathers it first, so only an election whose
+  records check is listed. `unlist_election/1` takes it off; the record
+  stays on chain.
+
+      bin/bitblocks rpc 'Bitblocks.Release.list_election("<txid>.0") |> IO.inspect()'
+      bin/bitblocks rpc 'Bitblocks.Release.unlist_election("<txid>.0")'
+  """
+  def list_election(outpoint), do: Bitblocks.Elections.list_election(outpoint)
+
+  @doc "Takes the election at `outpoint` off `/elections` (see `list_election/1`)."
+  def unlist_election(outpoint), do: Bitblocks.Elections.unlist_election(outpoint)
+
+  @doc """
   Builds the static archive of the election at `outpoint` in `dir`
   (`Bitblocks.Elections.Archive`): each record's tx bytes and BUMP, the
   headers from the roll's block to closes_at_height + 6, the roll file,

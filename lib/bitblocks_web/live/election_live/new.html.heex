@@ -49,7 +49,17 @@
       label="Title"
       params={@params}
       errors={@errors}
-      placeholder="PBA Board 2026"
+      placeholder="PBA Board"
+    />
+
+    <.field
+      field="date"
+      label="Date voting closes"
+      hint="As you announce it, in UTC. People read it beside the title, as in PBA Board · 2026-12-15; the block heights below decide which ballots are in time."
+      params={@params}
+      errors={@errors}
+      type="date"
+      mono
     />
 
     <div class="grid gap-5 sm:grid-cols-2">
@@ -137,6 +147,7 @@
           Opens at block <span class="font-mono tabular-nums">{delimit(@week.opens)}</span>, {Draft.lead()} blocks after the tip (about an hour to confirm both records), and runs
           <span class="font-mono tabular-nums">{delimit(Draft.week())}</span>
           blocks, ten minutes each, to block <span class="font-mono tabular-nums">{delimit(@week.closes)}</span>.
+          The date voting closes becomes <span class="font-mono tabular-nums">{@week_date}</span>.
         </p>
       </div>
       <p
@@ -252,7 +263,7 @@
         id="record-election-heading"
         class="text-xl font-semibold text-gray-900 dark:text-white"
       >
-        2. The election
+        2. The election: {Elections.title(@draft.election)}
       </h3>
       <p class="mt-1 text-gray-700 dark:text-gray-300">
         A MAP record with <code class="font-mono">type=election_v1</code>, naming the roll by its outpoint and sha256.

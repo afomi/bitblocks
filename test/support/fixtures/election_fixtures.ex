@@ -42,7 +42,8 @@ defmodule Bitblocks.ElectionFixtures do
     attrs =
       Map.merge(
         %{
-          "name" => "PBA Board 2026",
+          "name" => "PBA Board",
+          "date" => "2026-12-15",
           "number_elected" => "2",
           "votes_allowed" => "2",
           "candidates" =>
@@ -181,6 +182,9 @@ defmodule Bitblocks.ElectionFixtures do
     * `orphaned` stored at 14 under a block our headers no longer hold: unconfirmed
 
   Blocks run to `through` (default 21, closes + 6); 0..8 are filler.
+  `elections:` a list of field overrides adds an election for each, by the
+  same administrator on the same roll, in block 10 (their outpoints in
+  `elections`).
   Returns the keys, the election's outpoint and each ballot's txid.
   """
   def scenario(opts \\ []) do
@@ -194,6 +198,12 @@ defmodule Bitblocks.ElectionFixtures do
 
     election_tx = tx([output(election_fields({roll, sha}), admin)])
     election = "#{txid(election_tx)}.0"
+
+    # More elections by the same administrator on the same roll, in block 10.
+    extra_txs =
+      for attrs <- Keyword.get(opts, :elections, []),
+          do: tx([output(election_fields({roll, sha}, attrs), admin)])
+
     elsewhere = "#{random_hash()}.0"
 
     ballot = fn choices, signer, opts ->
@@ -214,7 +224,7 @@ defmodule Bitblocks.ElectionFixtures do
 
     by_height = %{
       9 => [roll_tx],
-      10 => [election_tx],
+      10 => [election_tx | extra_txs],
       11 => [b.early],
       12 => [b.first],
       13 => [b.second, b.outsider],
@@ -238,6 +248,7 @@ defmodule Bitblocks.ElectionFixtures do
       outsider: outsider,
       election: election,
       roll: roll,
+      elections: Enum.map(extra_txs, &"#{txid(&1)}.0"),
       roll_content: content,
       roll_tx: roll_tx,
       election_tx: election_tx,

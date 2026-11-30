@@ -17,7 +17,8 @@ defmodule Bitblocks.Elections.ComposeTest do
     members = for _ <- 1..4, do: key().address
 
     params = %{
-      "name" => "PBA Board 2026",
+      "name" => "PBA Board",
+      "date" => "2026-12-15",
       "number_elected" => "3",
       "votes_allowed" => "",
       "candidates" =>
@@ -90,7 +91,8 @@ defmodule Bitblocks.Elections.ComposeTest do
     assert parsed.signer == admin.address
 
     assert parsed.fields == %{
-             "name" => "PBA Board 2026",
+             "name" => "PBA Board",
+             "date" => "2026-12-15",
              "number_elected" => 3,
              "votes_allowed" => 3,
              "candidates" => draft.election["candidates"],

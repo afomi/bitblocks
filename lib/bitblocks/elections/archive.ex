@@ -45,7 +45,7 @@ defmodule Bitblocks.Elections.Archive do
   @zip_date {{1980, 1, 1}, {0, 0, 0}}
 
   @doc """
-  The archive's files without writing them: `{:ok, %{election,
+  The archive's files without writing them: `{:ok, %{election, folder,
   archive_sha256, files: [%{path, bytes, sha256}], beside: [...], count}}`,
   or the reason it can't be built yet. `files` is the hashed set, the
   manifest last; `beside` is `index.html`, `recount.py` and `recount.html`,
@@ -80,6 +80,7 @@ defmodule Bitblocks.Elections.Archive do
       {:ok,
        %{
          election: election_outpoint,
+         folder: folder(gathered),
          archive_sha256: archive_sha256,
          close_block_hash: counted.close_block_hash,
          count: counted.count,
@@ -101,9 +102,7 @@ defmodule Bitblocks.Elections.Archive do
   byte for byte.
   """
   @spec zip(map()) :: {:ok, %{name: String.t(), bytes: binary()}} | {:error, term()}
-  def zip(%{dir: dir, election: election, files: files, beside: beside}) do
-    folder = folder(election)
-
+  def zip(%{dir: dir, folder: folder, files: files, beside: beside}) do
     entries =
       (files ++ beside)
       |> Enum.map(& &1.path)
@@ -119,9 +118,13 @@ defmodule Bitblocks.Elections.Archive do
     end
   end
 
-  @doc "The folder an archive unzips to: `election-<txid>-<vout>`."
-  @spec folder(String.t()) :: String.t()
-  def folder(election), do: "election-" <> String.replace(election, ".", "-")
+  @doc """
+  The folder an archive unzips to, and the name to publish it under: the
+  election's name as a slug, then its date (`Elections.slug/1`), as in
+  `pba-board-2026-12-15`. Takes `Elections.gather/2`'s answer.
+  """
+  @spec folder(map()) :: String.t()
+  def folder(%{election_record: %{record: %{fields: fields}}}), do: Elections.slug(fields)
 
   # A `#file_info{}` record with a fixed date and a plain file's mode, so the
   # zip never reads the clock or the file system's metadata.
@@ -262,6 +265,9 @@ defmodule Bitblocks.Elections.Archive do
           "Beside the manifest, not in it: index.html shows archive_sha256, so it can't be hashed into the manifest that hash is taken over; recount.py and recount.html are copies, to check against their published versions."
       },
       election: gathered.election,
+      name: gathered.election_record.record.fields["name"],
+      date: gathered.election_record.record.fields["date"],
+      folder: folder(gathered),
       app: gathered.app,
       administrator: gathered.administrator,
       roll: %{

@@ -47,7 +47,7 @@ defmodule BitblocksWeb.ElectionNewAxeTest do
     session
     |> visit("/elections/new")
     |> assert_has(css("#election-form"))
-    |> fill_in(css("#election_name"), with: "PBA Board 2026")
+    |> fill_in(css("#election_name"), with: "PBA Board")
     |> fill_in(css("#election_number_elected"), with: Keyword.get(opts, :seats, "3"))
     |> fill_in(css("#election_candidates"),
       with: "Ada Okafor\nBea Lindqvist\nChen Wei\nDara Byrne\nEli Moreau"

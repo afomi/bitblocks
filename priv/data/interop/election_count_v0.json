@@ -1,8 +1,8 @@
 {
   "name": "bitblocks-election-count-vectors",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "draft",
-  "published": "2026-11-20",
+  "published": "2026-11-30",
   "url": "https://bitblocks.app/interop/elections/count/v0.json",
   "description": "Test vectors for the counting rule of an open-ballot election recorded on BSV: who may vote, which ballots count, the tally and the winners. Each vector gives the input and the outcome to match, so anyone can recount an election archive with their own code and check it against ours.",
   "spec": "https://github.com/afomi/bitblocks/blob/develop/docs/ELECTION_DOGFOOD.md",
@@ -28,7 +28,7 @@
     "Signers, txids and candidate ids are compared as exact strings. In real records a signer is a P2PKH address and a txid is 64 hex characters; the vectors use short signers to stay readable."
   ],
   "records": {
-    "encoding": "Each record is a MAP SET signed with AIP over every MAP field. A list (choices, candidates) is one JSON array in a single MAP value, since a repeated MAP key keeps only its last value. An integer (number_elected, votes_allowed, a height) is decimal ASCII with no leading zeros.",
+    "encoding": "Each record is a MAP SET signed with AIP over every MAP field. A list (choices, candidates) is one JSON array in a single MAP value, since a repeated MAP key keeps only its last value. An integer (number_elected, votes_allowed, a height) is decimal ASCII with no leading zeros. A date (the election's date) is an ISO 8601 calendar date, YYYY-MM-DD, and a real one.",
     "types": [
       "roll_v1",
       "election_v1",
@@ -40,7 +40,7 @@
     "result": "election, archive_sha256, closes_at_height and close_block_hash."
   },
   "fields": {
-    "election": "The election record: election (its outpoint), name, number_elected (how many win), votes_allowed (how many a ballot may name; defaults to number_elected), candidates (each id, of a-z, 0-9 and -, and name), the window opens_at_height to closes_at_height (both ends included), roll (the roll file's outpoint), roll_sha256, and height (the block it confirmed in, below opens_at_height; optional).",
+    "election": "The election record: election (its outpoint), name, date (the date voting closes as announced, an ISO 8601 calendar date YYYY-MM-DD in UTC; a label for people, which no rule reads), number_elected (how many win), votes_allowed (how many a ballot may name; defaults to number_elected), candidates (each id, of a-z, 0-9 and -, and name), the window opens_at_height to closes_at_height (both ends included), roll (the roll file's outpoint), roll_sha256, and height (the block it confirmed in, below opens_at_height; optional).",
     "roll": "members: the P2PKH addresses allowed to vote, exactly as the AIP signature writes them, sorted by UTF-8 bytes and each once. A compressed and an uncompressed key give different addresses, so the roll lists the one the member's wallet signs with. height: the block the roll confirmed in, below opens_at_height (optional).",
     "ballot": "txid; election (the outpoint it names); height (null while unconfirmed or after a reorg removed its block); position (the tx's index in its block, coinbase 0, the same as its BUMP leaf offset); signer (the address whose AIP signature checked, or null); choices (candidate ids).",
     "close_block_hash": "The hash of the block at closes_at_height, as lowercase hex in RPC and display order (as getblockhash and explorers show it), the reverse of the header's internal byte order. Known only after close, it settles a tie for the last seats.",
@@ -84,6 +84,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -226,6 +227,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -365,6 +367,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -472,6 +475,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -578,6 +582,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -684,6 +689,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -790,6 +796,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -946,6 +953,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1052,6 +1060,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1158,6 +1167,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1280,6 +1290,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1401,6 +1412,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1526,6 +1538,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1657,6 +1670,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1783,6 +1797,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 3,
           "candidates": [
             {
@@ -1890,6 +1905,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -1980,6 +1996,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 1,
           "candidates": [
             {
@@ -2132,6 +2149,7 @@
         "election": {
           "election": "test-board-1",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2181,6 +2199,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 0,
           "candidates": [
             {
@@ -2230,6 +2249,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2280,6 +2300,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": "ada,ben",
           "opens_at_height": 1000,
@@ -2312,6 +2333,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2353,6 +2375,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2394,6 +2417,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2443,6 +2467,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2486,12 +2511,113 @@
       }
     },
     {
+      "id": "error-date-shape",
+      "description": "The election's date carries a time. It must be a calendar date alone, YYYY-MM-DD.",
+      "input": {
+        "election": {
+          "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
+          "name": "Test board election",
+          "date": "2026-12-15T18:00:00Z",
+          "number_elected": 2,
+          "candidates": [
+            {
+              "id": "ada",
+              "name": "Ada"
+            },
+            {
+              "id": "ben",
+              "name": "Ben"
+            },
+            {
+              "id": "cy",
+              "name": "Cy"
+            },
+            {
+              "id": "di",
+              "name": "Di"
+            }
+          ],
+          "opens_at_height": 1000,
+          "closes_at_height": 1010,
+          "roll": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0.1",
+          "roll_sha256": "7147ed8f98d8ec6f51e0a228e0429bffd539815449e59434eac4b603818cbbe8",
+          "height": 990
+        },
+        "roll": {
+          "members": [
+            "m1",
+            "m2",
+            "m3",
+            "m4",
+            "m5"
+          ],
+          "height": 989
+        },
+        "ballots": []
+      },
+      "expected": {
+        "error": "invalid_election",
+        "error_detail": "date must be a calendar date: YYYY-MM-DD"
+      }
+    },
+    {
+      "id": "error-date-not-a-day",
+      "description": "The election's date has the right shape but names no day: February has no 30th.",
+      "input": {
+        "election": {
+          "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
+          "name": "Test board election",
+          "date": "2026-02-30",
+          "number_elected": 2,
+          "candidates": [
+            {
+              "id": "ada",
+              "name": "Ada"
+            },
+            {
+              "id": "ben",
+              "name": "Ben"
+            },
+            {
+              "id": "cy",
+              "name": "Cy"
+            },
+            {
+              "id": "di",
+              "name": "Di"
+            }
+          ],
+          "opens_at_height": 1000,
+          "closes_at_height": 1010,
+          "roll": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0.1",
+          "roll_sha256": "7147ed8f98d8ec6f51e0a228e0429bffd539815449e59434eac4b603818cbbe8",
+          "height": 990
+        },
+        "roll": {
+          "members": [
+            "m1",
+            "m2",
+            "m3",
+            "m4",
+            "m5"
+          ],
+          "height": 989
+        },
+        "ballots": []
+      },
+      "expected": {
+        "error": "invalid_election",
+        "error_detail": "date must be a calendar date: YYYY-MM-DD"
+      }
+    },
+    {
       "id": "error-heights-not-integers",
       "description": "Heights are integers. In MAP they are decimal ASCII with no leading zeros, read as integers before the count; the string \"1000\" here was never read.",
       "input": {
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2541,6 +2667,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2588,6 +2715,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2637,6 +2765,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2677,6 +2806,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2723,6 +2853,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2770,6 +2901,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2816,6 +2948,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2865,6 +2998,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2914,6 +3048,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -2973,6 +3108,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -3033,6 +3169,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -3093,6 +3230,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {
@@ -3163,6 +3301,7 @@
         "election": {
           "election": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1.0",
           "name": "Test board election",
+          "date": "2026-12-15",
           "number_elected": 2,
           "candidates": [
             {

@@ -106,6 +106,10 @@ defmodule Bitblocks.Elections.ArchiveTest do
       written = files(dir)
       index = Jason.decode!(written["archive.json"])
 
+      # Named for people: the title, the date voting closes, and the folder.
+      assert {index["name"], index["date"], index["folder"]} ==
+               {"PBA Board", "2026-12-15", "pba-board-2026-12-15"}
+
       # The headers chain, from the roll's block to closes + 6.
       %{"from_height" => from, "to_height" => to, "count" => n} = index["headers"]
       assert {from, to, n} == {9, 21, 13}
@@ -179,7 +183,7 @@ defmodule Bitblocks.Elections.ArchiveTest do
       page = written["index.html"]
       count = Jason.decode!(written["count.json"])
 
-      assert page =~ "<h1>PBA Board 2026</h1>"
+      assert page =~ "<h1>PBA Board · 2026-12-15</h1>"
       assert page =~ ~s(id="archive-sha256")
       assert page =~ archive.archive_sha256
       assert page =~ "Result record not published yet."
@@ -242,9 +246,9 @@ defmodule Bitblocks.Elections.ArchiveTest do
       assert {:ok, built} = Archive.build(s.election, Path.join(tmp, "z"))
       assert {:ok, %{name: name, bytes: zip}} = Archive.zip(built)
 
-      folder = Archive.folder(s.election)
+      folder = "pba-board-2026-12-15"
       assert name == "#{folder}.zip"
-      assert folder == "election-" <> String.replace(s.election, ".", "-")
+      assert built.folder == folder
 
       {:ok, entries} = :zip.unzip(zip, [:memory])
       unzipped = Map.new(entries, fn {path, bytes} -> {to_string(path), bytes} end)

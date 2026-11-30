@@ -11,6 +11,7 @@ defmodule BitblocksWeb.ElectionLive.New do
   """
   use BitblocksWeb, :live_view
 
+  alias Bitblocks.Elections
   alias Bitblocks.Elections.{Compose, Draft}
   alias Bitblocks.Sync
   alias BitblocksWeb.ElectionCount
@@ -20,6 +21,7 @@ defmodule BitblocksWeb.ElectionLive.New do
   @impl true
   def mount(_params, _session, socket) do
     tip = Sync.tip()
+    week_date = Draft.week_date(Date.utc_today())
 
     {:ok,
      socket
@@ -27,7 +29,8 @@ defmodule BitblocksWeb.ElectionLive.New do
        page_title: "New election",
        tip: tip,
        week: Draft.week_window(tip),
-       params: @blank,
+       week_date: week_date,
+       params: Map.put(@blank, "date", week_date),
        shown?: false,
        roll_outpoint: ""
      )
@@ -47,7 +50,8 @@ defmodule BitblocksWeb.ElectionLive.New do
     params =
       Map.merge(socket.assigns.params, %{
         "opens_at_height" => Integer.to_string(opens),
-        "closes_at_height" => Integer.to_string(closes)
+        "closes_at_height" => Integer.to_string(closes),
+        "date" => socket.assigns.week_date
       })
 
     {:noreply, socket |> assign(:params, params) |> build()}

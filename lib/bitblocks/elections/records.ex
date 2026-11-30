@@ -24,7 +24,8 @@ defmodule Bitblocks.Elections.Records do
   lists it against `no_signature`; `signature_error` says why.
 
   Parsing is strict about encoding (one value per key, integers as decimal
-  ASCII with no leading zeros, lists as one JSON array) and leaves the rules
+  ASCII with no leading zeros, lists as one JSON array, the election's
+  `date` as `YYYY-MM-DD`) and leaves the rules
   of the election (candidate ids, a sorted roll, the window) to the count,
   which refuses those with its own reasons. Total: anything unexpected is
   `{:error, reason}`, never a raise.
@@ -32,6 +33,7 @@ defmodule Bitblocks.Elections.Records do
 
   alias Bitblocks.Aip
   alias Bitblocks.Chain.RawTx
+  alias Bitblocks.Elections.Count
 
   @b "19HxigV4QyBv3tHpQVcUEQyq1pzZVdoAut"
   @map "1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5"
@@ -274,6 +276,7 @@ defmodule Bitblocks.Elections.Records do
 
   defp fields(:election, keys, _segments) do
     with {:ok, name} <- text(keys, "name"),
+         {:ok, date} <- date(keys, "date"),
          {:ok, number_elected} <- integer(keys, "number_elected"),
          {:ok, votes_allowed} <- optional_integer(keys, "votes_allowed"),
          {:ok, candidates} <- json_list(keys, "candidates"),
@@ -283,6 +286,7 @@ defmodule Bitblocks.Elections.Records do
          {:ok, roll_sha256} <- hex64(keys, "roll_sha256") do
       fields = %{
         "name" => name,
+        "date" => date,
         "number_elected" => number_elected,
         "candidates" => candidates,
         "opens_at_height" => opens,
@@ -371,6 +375,15 @@ defmodule Bitblocks.Elections.Records do
       if Regex.match?(@integer, value),
         do: {:ok, String.to_integer(value)},
         else: {:error, {:bad_field, key, "decimal ASCII with no leading zeros"}}
+    end
+  end
+
+  # A calendar date, YYYY-MM-DD, and a real one (Count.date?/1).
+  defp date(keys, key) do
+    with {:ok, value} <- text(keys, key) do
+      if Count.date?(value),
+        do: {:ok, value},
+        else: {:error, {:bad_field, key, "a calendar date: YYYY-MM-DD"}}
     end
   end
 

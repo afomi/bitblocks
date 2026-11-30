@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1"
     >
-    <title><%= h(@name) %>: the archived result</title>
+    <title><%= h(@title) %>: the archived result</title>
     <meta
       name="description"
       content="The archived result of an election recorded on Bitcoin SV, with the files to recount it offline."
@@ -136,13 +136,16 @@
       <p>
         <span class="pill">Archived result</span>
       </p>
-      <h1><%= h(@name) %></h1>
+      <h1><%= h(@title) %></h1>
       <p class="lede">
         This is the archived result of an election recorded on Bitcoin SV.
         Every file here is static, so this page works from a folder on your computer or from any web host.
       </p>
       <p>
         The election is <span class="mono hash"><%= h(@election) %></span>.
+      </p>
+      <p>
+        Voting closed on <span class="mono"><%= h(@date) %></span>, as announced.
       </p>
       <p>
         It filled <span class="mono"><%= seats(@number_elected) %></span>, with ballots counted in blocks <span class="mono"><%= @opens_at_height %></span> through <span class="mono"><%= @closes_at_height %></span>.

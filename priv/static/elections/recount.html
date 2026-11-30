@@ -128,6 +128,7 @@
         </li>
         <li>
           The election's archive: a folder of files, linked from the election's page.
+          It is named for the election and the date voting closed, such as <code>pba-board-2026-12-15</code>, so an organization's elections sit side by side in date order.
         </li>
         <li>
           The election's <code>archive_sha256</code>: a 64-character code in the result record, shown on the election's page.
@@ -146,7 +147,7 @@
         </li>
         <li>
           Type this, with the archive's folder name and the code from the result record:
-          <pre><code>python3 recount.py pba-2026 --archive-sha256 &lt;archive_sha256&gt;</code></pre>
+          <pre><code>python3 recount.py pba-board-2026-12-15 --archive-sha256 &lt;archive_sha256&gt;</code></pre>
         </li>
         <li>
           Read the last line.
@@ -157,7 +158,7 @@
       <p>
         If you have the result record's transaction as a file, from any block explorer, give it instead of the code, and the tool checks the record's signature too:
       </p>
-      <pre><code>python3 recount.py pba-2026 --result-tx result.hex</code></pre>
+      <pre><code>python3 recount.py pba-board-2026-12-15 --result-tx result.hex</code></pre>
       <p>
         From inside an unzipped archive, where the tool sits beside the files, name the folder as <code>.</code>, and add <code>-I</code> so Python loads nothing else from the folder:
       </p>

@@ -28,6 +28,7 @@ This file: https://bitblocks.app/elections/recount.py (MIT licence, as the repos
 
 import argparse
 import base64
+import datetime
 import hashlib
 import json
 import os
@@ -35,7 +36,7 @@ import re
 import struct
 import sys
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DEPTH = 6
 
 if sys.version_info < (3, 8):
@@ -402,6 +403,18 @@ TYPES = {
 INTEGER = re.compile(r"(0|[1-9][0-9]*)")
 OUTPOINT = re.compile(r"[0-9a-f]{64}\.(0|[1-9][0-9]*)")
 HEX64 = re.compile(r"[0-9a-f]{64}")
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def is_date(value):
+    """A calendar date written YYYY-MM-DD, and a real one (2026-02-30 is not)."""
+    if not (isinstance(value, str) and DATE.fullmatch(value)):
+        return False
+    try:
+        datetime.date(int(value[0:4]), int(value[5:7]), int(value[8:10]))
+    except ValueError:
+        return False
+    return True
 SIGNED_INDEX = re.compile(r"[+-]?[0-9]+")
 
 
@@ -511,6 +524,13 @@ def _outpoint(keys, key):
     return value
 
 
+def _date(keys, key):
+    value = _text(keys, key)
+    if not is_date(value):
+        raise NotARecord("%s must be a calendar date: YYYY-MM-DD" % key)
+    return value
+
+
 def _hex64(keys, key):
     value = _text(keys, key)
     if not HEX64.fullmatch(value):
@@ -575,6 +595,7 @@ def parse_record(script, vout, app):
     if kind == "election":
         fields = {
             "name": _text(keys, "name"),
+            "date": _date(keys, "date"),
             "number_elected": _integer(keys, "number_elected"),
             "candidates": _json_list(keys, "candidates"),
             "opens_at_height": _integer(keys, "opens_at_height"),
@@ -824,6 +845,8 @@ def _check_election(e):
         refuse("roll must be the roll file's outpoint: <txid>.<vout>")
     if not (_str(e.get("roll_sha256")) and HEX64.fullmatch(e["roll_sha256"])):
         refuse("roll_sha256 must be 64 lowercase hex characters")
+    if not is_date(e.get("date")):
+        refuse("date must be a calendar date: YYYY-MM-DD")
     if not (_height(e.get("opens_at_height")) and _height(e.get("closes_at_height"))):
         refuse("opens_at_height and closes_at_height must be non-negative integers")
     if e["closes_at_height"] < e["opens_at_height"]:
@@ -1222,6 +1245,12 @@ def read_records(files, index, placed, headers, problems):
     if height_of(election_txid)[0] is None:
         problems.append("tx %s: the election record has no proof that it confirmed." % election_txid)
         return None
+    for key in ("name", "date"):
+        if index.get(key) != election["fields"][key]:
+            problems.append(
+                "archive.json names the election's %s %s, but its record says %s."
+                % (key, json.dumps(index.get(key)), json.dumps(election["fields"][key]))
+            )
     administrator = election["signer"]
     if index.get("administrator") != administrator:
         problems.append(
@@ -1492,9 +1521,10 @@ def recount(folder, archive_sha256=None, result_tx=None):
     election = rebuilt["election"]
     by_txid = {b["txid"]: b for b in rebuilt["ballots"]}
     say()
-    say("Election %s" % election["election"])
-    say("  %s: %d to elect, ballots count from height %d to %d."
-        % (election["name"], election["number_elected"], election["opens_at_height"], election["closes_at_height"]))
+    say("Election: %s · %s" % (election["name"], election["date"]))
+    say("  %s" % election["election"])
+    say("  Voting closed on %s, as announced; %d to elect, ballots count from height %d to %d."
+        % (election["date"], election["number_elected"], election["opens_at_height"], election["closes_at_height"]))
     say()
     say("Ballots, in chain order:")
     for entry in result["ballots"]:
