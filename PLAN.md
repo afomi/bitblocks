@@ -80,7 +80,8 @@ The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the 
     jurisdictional reviewed it and approved it for v0.1 at `74e6d07`; the release adds only open-source hygiene and a doc fix.
   - Ryan's steps, from the deposit address to live mode: [docs/STRIPE.md, "Turning x402 on"](docs/STRIPE.md#turning-x402-on); `Release.x402_status()` says what's missing.
   - Since 2026-11-23 the 402 also answers everyone with no key and no session past one shared site-wide budget (`RATE_LIMIT_ANONYMOUS_SITE_PER_MINUTE`, 300), so a distributed crawl meets it too, and it is a doorway: sign in, a free key, plans, x402.
-  - Live mode waits on Ryan: Stripe's crypto approval, CDP keys (and an x402_ex release that signs CDP requests), a price he sets, and his go.
+  - Live mode waits on Ryan: Stripe's crypto approval, CDP keys (`CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`) and one accepted live `/verify` (`Release.x402_cdp_verify_check(apply: true)`), a price he sets, and his go.
+    x402_ex v0.1.3 signs CDP requests; bitblocks wires it as `X402_FACILITATOR=cdp`, Base mainnet only (https://github.com/afomi/bitblocks/pull/223).
     Then infra lifts the ALB Meta rule.
 - Interop, a BRC-237 statement and one live payment: https://github.com/afomi/bitblocks/issues/64
 - REVIVE unwriter's stack: https://github.com/afomi/bitblocks/issues/25

@@ -176,6 +176,16 @@ It needs:
   x402_ex v0.1.3 signs each CDP request with its own short-lived JWT (`X402.Facilitator.CDP`); both variables are read from the environment on every call, never held in config.
   `cdp` settles on Base mainnet only: on any other network, or with either variable unset, payments stay off and `x402_status()` names what's wrong, by variable name.
 - One live `/verify` call with the real key before taking money, since which claim forms CDP accepts is unconfirmed until then: a throwaway authorization is enough, and an `isValid: false` answer means the token was accepted, while a 401 means it was refused.
+  With only the two CDP variables set and deployed (before `X402_FACILITATOR=cdp`), from a node:
+
+  ```bash
+  # Dry run: names the URL and the variables, sends nothing
+  bin/bitblocks rpc 'Bitblocks.Release.x402_cdp_verify_check()'
+  # One POST to CDP's /verify, with a zero-signature authorization from and to a burn address, which can never settle
+  bin/bitblocks rpc 'Bitblocks.Release.x402_cdp_verify_check(apply: true)'
+  ```
+
+  It prints `CDP accepted the token` (go on), `CDP refused the token (401 or 403)` (stop: the claim forms need changing in x402_ex), or `Not confirmed` (a timeout or outage taught nothing; try again), and never a key or the token.
   Record the result in x402_ex's `docs/SPEC_NOTES.md`; `x402_status()` repeats this note while `cdp` is set.
 - A live deposit address: step 1 again with `X402_NETWORK=eip155:8453` and the live key, then step 2 with the new address.
 - The price, which you set: `X402_PRICE_ATOMIC`, in USDC atomic units (a millionth of a USDC each).

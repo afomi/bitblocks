@@ -2936,6 +2936,46 @@ defmodule Bitblocks.Release do
   end
 
   @doc """
+  The step before mainnet with `X402_FACILITATOR=cdp`: one live `/verify` to
+  CDP with a throwaway authorization (a zero signature, which can never
+  settle), to confirm CDP accepts x402_ex's JWT (docs/STRIPE.md, "x402 live
+  mode"). Dry run by default; `apply: true` sends it. Needs
+  `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`; prints no key or token.
+
+      bin/bitblocks rpc 'Bitblocks.Release.x402_cdp_verify_check()'
+      bin/bitblocks rpc 'Bitblocks.Release.x402_cdp_verify_check(apply: true)'
+
+  Returns what `Bitblocks.Payments.X402.cdp_verify_check/1` returns.
+  """
+  def x402_cdp_verify_check(opts \\ []) do
+    result = Bitblocks.Payments.X402.cdp_verify_check(opts)
+
+    case result do
+      {:dry_run, plan} ->
+        IO.puts("Dry run: would POST #{plan.url} once, on #{plan.network}")
+        IO.puts("  reads:   #{Enum.join(plan.reads, ", ")} (both set)")
+        IO.puts("  payload: #{plan.payload}")
+        IO.puts("  add apply: true to send it")
+
+      {:ok, :token_accepted, reason} ->
+        IO.puts("CDP accepted the token: /verify answered (#{reason}), not a 401.")
+        IO.puts("The claim forms are confirmed; record it in x402_ex's docs/SPEC_NOTES.md.")
+
+      {:error, :token_refused} ->
+        IO.puts("CDP refused the token (401 or 403). Do not take mainnet payments;")
+        IO.puts("the claim forms need changing in x402_ex (docs/SPEC_NOTES.md, CDP auth).")
+
+      {:error, {:not_configured, names}} ->
+        IO.puts("Not sent: #{Enum.join(names, " and ")} not set.")
+
+      {:error, other} ->
+        IO.puts("Not confirmed: #{inspect(other)}. Nothing was accepted or refused; try again.")
+    end
+
+    result
+  end
+
+  @doc """
   Whether paid downloads' Stripe Checkout is configured
   (https://github.com/afomi/bitblocks/issues/111, docs/STRIPE.md): the mode,
   each variable it reads and whether it is set, never a value, and the

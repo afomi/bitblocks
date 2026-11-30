@@ -650,7 +650,8 @@ defmodule BitblocksWeb.Plugs.RateLimiter.X402Test do
       assert Pay.facilitator_name() =~ "cdp (Coinbase Developer Platform, Base mainnet)"
 
       assert {X402.Facilitator.CDP, opts} = Pay.facilitator()
-      assert Keyword.keys(opts) == [:key_id, :key_secret]
+      # The keys first; the rest is the test-only Req.Test seam (facilitator_opts).
+      assert [:key_id, :key_secret | _] = Keyword.keys(opts)
       assert is_function(opts[:key_id], 0) and is_function(opts[:key_secret], 0)
       # The secret is not in the opts themselves, only read when called.
       refute inspect(opts) =~ @cdp_secret
