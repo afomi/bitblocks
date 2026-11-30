@@ -241,6 +241,8 @@ if config_env() == :prod do
     network: System.get_env("X402_NETWORK", "eip155:84532"),
     pay_to: System.get_env("X402_PAY_TO"),
     price_atomic: String.to_integer(System.get_env("X402_PRICE_ATOMIC", "10000")),
+    # x402org (Base Sepolia) or cdp (Base mainnet only; CDP_API_KEY_ID and
+    # CDP_API_KEY_SECRET are read from the environment on each call, not here).
     facilitator: System.get_env("X402_FACILITATOR", "x402org"),
     # Paid attempts, each a facilitator call, before x402_ex sees the header:
     # per IP, and site-wide. X402_PAID_PER_FAMILY_PER_MINUTE is deprecated, read

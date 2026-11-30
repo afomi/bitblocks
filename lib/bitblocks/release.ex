@@ -2915,6 +2915,8 @@ defmodule Bitblocks.Release do
         for line <- missing, do: IO.puts("    - #{line}")
     end
 
+    for note <- Pay.notes(), do: IO.puts("  note:        #{note}")
+
     status
   end
 

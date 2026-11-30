@@ -17,13 +17,22 @@ defmodule Bitblocks.Payments.X402 do
         network: "eip155:84532",       # X402_NETWORK, Base Sepolia by default
         pay_to: "0x…",                 # X402_PAY_TO, our Stripe deposit address
         price_atomic: 10_000,          # X402_PRICE_ATOMIC, 0.01 USDC
-        facilitator: "x402org",        # X402_FACILITATOR
+        facilitator: "x402org",        # X402_FACILITATOR: x402org (testnet) or cdp (Base mainnet)
         paid_per_ip_per_minute: 30,     # X402_PAID_PER_IP_PER_MINUTE
         paid_site_per_minute: 600       # X402_PAID_SITE_PER_MINUTE
 
   `enabled: true` takes effect only with a `pay_to`, on a network whose USDC
   x402_ex knows (Base `eip155:8453`, Base Sepolia `eip155:84532`); otherwise
   `enabled?/0` is false and the crawler 402 is unchanged.
+
+  The facilitator is `"x402org"` (x402.org, testnet only) or `"cdp"`
+  (Coinbase Developer Platform, Base mainnet only). `cdp` signs each request
+  with the CDP API key in `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`, read
+  from the environment on every call inside 0-arity functions, never held in
+  config. `cdp` on any network but Base mainnet, or without both variables,
+  keeps payments off (`status/0`). Which claim forms CDP accepts is
+  unconfirmed until one live `/verify` call with the real key succeeds
+  (docs/STRIPE.md, "x402 live mode").
 
   The Stripe key is chosen by network: Base Sepolia records with
   `STRIPE_SANDBOX_SECRET_KEY`, Base mainnet with `STRIPE_SECRET_KEY`. Each is
@@ -42,6 +51,8 @@ defmodule Bitblocks.Payments.X402 do
   @default_paid_per_ip 30
   @default_paid_site 600
 
+  @cdp_env ["CDP_API_KEY_ID", "CDP_API_KEY_SECRET"]
+
   @stripe_key_env %{@sepolia => "STRIPE_SANDBOX_SECRET_KEY", @base => "STRIPE_SECRET_KEY"}
 
   @deposit_url "https://api.stripe.com/v1/crypto/deposit_addresses"
@@ -56,26 +67,53 @@ defmodule Bitblocks.Payments.X402 do
 
   @doc """
   True when payments are switched on and can be taken: enabled, a deposit
-  address set, and a network whose USDC x402_ex knows.
+  address set, a network whose USDC x402_ex knows, and a facilitator that
+  can settle on it.
   """
   @spec enabled?() :: boolean()
-  def enabled? do
-    config(:enabled, false) == true and is_binary(pay_to()) and pay_to() != "" and
-      match?({:ok, _}, X402.Scheme.ExactEvm.usdc(network()))
-  end
+  def enabled?, do: status() == :ok
 
   @doc """
   Why payments are off, or `:ok`. For the boot log and `Release.x402_status/0`.
   """
-  @spec status() :: :ok | :disabled | :no_pay_to | :unknown_network
+  @spec status() ::
+          :ok
+          | :disabled
+          | :no_pay_to
+          | :unknown_network
+          | :unsupported_facilitator
+          | :cdp_needs_base_mainnet
+          | :cdp_keys_missing
   def status do
     cond do
       config(:enabled, false) != true -> :disabled
       pay_to() in [nil, ""] -> :no_pay_to
       not match?({:ok, _}, X402.Scheme.ExactEvm.usdc(network())) -> :unknown_network
+      true -> facilitator_status()
+    end
+  end
+
+  # Whether the configured facilitator can take payment on this network.
+  defp facilitator_status do
+    case config(:facilitator, "x402org") do
+      "x402org" -> :ok
+      "cdp" -> cdp_status()
+      {module, _opts} when is_atom(module) -> :ok
+      _ -> :unsupported_facilitator
+    end
+  end
+
+  defp cdp_status do
+    cond do
+      network() != @base -> :cdp_needs_base_mainnet
+      cdp_env_missing() != [] -> :cdp_keys_missing
       true -> :ok
     end
   end
+
+  @doc "The CDP API key variables that are unset or empty, by name; never their values."
+  @spec cdp_env_missing() :: [String.t()]
+  def cdp_env_missing, do: Enum.filter(@cdp_env, &(System.get_env(&1) in [nil, ""]))
 
   @doc """
   What stands between this config and taking a payment, each in plain words
@@ -99,16 +137,48 @@ defmodule Bitblocks.Payments.X402 do
         "#{key_env} is not set (payments would settle but not be recorded in Stripe " <>
           "until it is; x402_reconcile/0 records them later)",
       (network() == @base and config(:facilitator, "x402org") == "x402org") &&
-        "Base mainnet needs the CDP facilitator, and x402_ex v0.1 can't sign CDP " <>
-          "requests yet; the x402.org facilitator settles testnet only"
+        "Base mainnet needs X402_FACILITATOR=cdp; the x402.org facilitator settles testnet only",
+      facilitator_status() == :unsupported_facilitator &&
+        "X402_FACILITATOR #{inspect(config(:facilitator, nil))} is not supported " <>
+          "(use x402org on Base Sepolia, or cdp on Base mainnet)",
+      (cdp?() and network() != @base) &&
+        "X402_FACILITATOR=cdp settles on Base mainnet (eip155:8453) only, and " <>
+          "X402_NETWORK is #{inspect(network())}; use x402org for Base Sepolia"
     ]
+    |> Enum.concat(cdp_env_lines())
     |> Enum.filter(&is_binary/1)
   end
+
+  defp cdp_env_lines do
+    if cdp?(),
+      do: Enum.map(cdp_env_missing(), &"#{&1} is not set (X402_FACILITATOR=cdp needs it)"),
+      else: []
+  end
+
+  @doc """
+  What to know that doesn't keep payments off, in plain words. For
+  `Release.x402_status/0`.
+  """
+  @spec notes() :: [String.t()]
+  def notes do
+    if cdp?() do
+      [
+        "CDP's accepted claim form is unconfirmed until one live /verify call with the " <>
+          "real key succeeds (an isValid: false answer is enough; a 401 means the token " <>
+          "was refused); record the result in x402_ex's docs/SPEC_NOTES.md"
+      ]
+    else
+      []
+    end
+  end
+
+  defp cdp?, do: config(:facilitator, "x402org") == "cdp"
 
   @doc "The facilitator in use, by name."
   def facilitator_name do
     case config(:facilitator, "x402org") do
       "x402org" -> "x402org (https://x402.org/facilitator, testnet)"
+      "cdp" -> "cdp (Coinbase Developer Platform, Base mainnet)"
       {module, _opts} -> inspect(module)
       other -> "#{inspect(other)} (not supported)"
     end
@@ -235,18 +305,36 @@ defmodule Bitblocks.Payments.X402 do
   # allows them.
   defp stripe_opts, do: config(:stripe_opts, [])
 
-  defp facilitator do
+  @doc false
+  # The {adapter, opts} handed to X402.handle/2; public for tests.
+  def facilitator do
     case config(:facilitator, "x402org") do
       "x402org" ->
         {X402.Facilitator.X402Org, config(:facilitator_opts, [])}
+
+      "cdp" ->
+        # Fail closed and loud: CDP settles Base mainnet only, and status/0
+        # keeps payments off anywhere else.
+        if network() != @base do
+          raise ArgumentError,
+                "X402_FACILITATOR cdp settles on Base mainnet (eip155:8453) only, " <>
+                  "not #{inspect(network())}"
+        end
+
+        # x402_ex's documented config: both read on every call, so the
+        # secret never sits in config, an argument list or a crash report.
+        {X402.Facilitator.CDP,
+         key_id: fn -> System.fetch_env!("CDP_API_KEY_ID") end,
+         key_secret: fn -> System.fetch_env!("CDP_API_KEY_SECRET") end}
 
       {module, opts} when is_atom(module) ->
         {module, opts}
 
       other ->
         # Fail closed and loud: an unknown facilitator name would otherwise
-        # take money nowhere. CDP (mainnet) is not usable in x402_ex v0.1.
-        raise ArgumentError, "X402_FACILITATOR #{inspect(other)} is not supported; use x402org"
+        # take money nowhere.
+        raise ArgumentError,
+              "X402_FACILITATOR #{inspect(other)} is not supported; use x402org or cdp"
     end
   end
 
