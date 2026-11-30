@@ -40,8 +40,6 @@ defmodule Bitblocks.Payments.X402 do
   function, so it never sits in config, an argument list or a log.
   """
 
-  require Logger
-
   alias Bitblocks.Payments.X402Guard
 
   @app "bitblocks"
@@ -165,7 +163,8 @@ defmodule Bitblocks.Payments.X402 do
       [
         "CDP's accepted claim form is unconfirmed until one live /verify call with the " <>
           "real key succeeds (an isValid: false answer is enough; a 401 means the token " <>
-          "was refused); record the result in x402_ex's docs/SPEC_NOTES.md"
+          "was refused): Release.x402_cdp_verify_check(apply: true) makes it; record the " <>
+          "result in x402_ex's docs/SPEC_NOTES.md"
       ]
     else
       []
@@ -321,11 +320,7 @@ defmodule Bitblocks.Payments.X402 do
                   "not #{inspect(network())}"
         end
 
-        # x402_ex's documented config: both read on every call, so the
-        # secret never sits in config, an argument list or a crash report.
-        {X402.Facilitator.CDP,
-         key_id: fn -> System.fetch_env!("CDP_API_KEY_ID") end,
-         key_secret: fn -> System.fetch_env!("CDP_API_KEY_SECRET") end}
+        cdp_facilitator()
 
       {module, opts} when is_atom(module) ->
         {module, opts}
@@ -335,6 +330,118 @@ defmodule Bitblocks.Payments.X402 do
         # take money nowhere.
         raise ArgumentError,
               "X402_FACILITATOR #{inspect(other)} is not supported; use x402org or cdp"
+    end
+  end
+
+  # x402_ex's documented config: both read on every call, so the secret never
+  # sits in config, an argument list or a crash report. Each closure holds
+  # only the variable's name (`:erlang.fun_info/2` shows nothing more), and
+  # x402_ex builds the signing key per call, so no parsed key is cached.
+  # `:facilitator_opts` is the Req.Test seam, honoured by x402_ex only where
+  # config/test.exs allows req_options.
+  defp cdp_facilitator do
+    {X402.Facilitator.CDP,
+     [
+       key_id: fn -> System.fetch_env!("CDP_API_KEY_ID") end,
+       key_secret: fn -> System.fetch_env!("CDP_API_KEY_SECRET") end
+     ] ++ config(:facilitator_opts, [])}
+  end
+
+  # ---------------------------------------------------------------------------
+  # The live /verify check: the step before mainnet.
+
+  @burn "0x000000000000000000000000000000000000dEaD"
+
+  @doc """
+  Sends one `/verify` to CDP with a throwaway authorization, to learn whether
+  CDP accepts x402_ex's JWT (docs/STRIPE.md, "x402 live mode"). Which claim
+  forms CDP accepts is unconfirmed until this is accepted.
+
+  Dry run by default: says what it would send and which variables it reads,
+  and sends nothing. With `apply: true`, it calls
+  `X402.Facilitator.CDP.verify/2` once with an authorization signed by no one
+  (a zero signature, from and to a burn address), which can never settle;
+  `/verify` is read-only either way. Returns:
+
+    * `{:ok, :token_accepted, reason}`: CDP answered (an `isValid: false` is
+      expected), so it accepted the token and the claim forms are confirmed.
+    * `{:error, :token_refused}`: a 401 or 403, CDP refused the token.
+    * `{:error, {:not_configured, names}}`: a CDP variable is unset.
+    * `{:error, other}`: anything else, as x402_ex names it (`:timeout`,
+      `:unavailable`, `:invalid_config`, `{:http_status, status}`, …).
+
+  Always Base mainnet, whatever `X402_NETWORK` says: it checks the key, not
+  the deployment. Never returns, logs or prints a key or the token.
+  """
+  @spec cdp_verify_check(keyword()) ::
+          {:dry_run, map()} | {:ok, :token_accepted, String.t()} | {:error, term()}
+  def cdp_verify_check(opts \\ []) do
+    cond do
+      cdp_env_missing() != [] ->
+        {:error, {:not_configured, cdp_env_missing()}}
+
+      Keyword.get(opts, :apply, false) ->
+        send_verify_check()
+
+      true ->
+        {:dry_run,
+         %{
+           url: X402.Facilitator.CDP.url() <> "/verify",
+           network: @base,
+           reads: @cdp_env,
+           payload: "a throwaway authorization with a zero signature, which cannot settle"
+         }}
+    end
+  end
+
+  defp send_verify_check do
+    {:ok, usdc} = X402.Scheme.ExactEvm.usdc(@base)
+    now = System.os_time(:second)
+
+    offer =
+      X402.Offer.new!(%{
+        amount: price_atomic(),
+        network: @base,
+        asset: usdc.asset,
+        extra: usdc.extra,
+        pay_to: @burn,
+        resource: BitblocksWeb.Endpoint.url() <> "/pricing",
+        description: "bitblocks CDP auth check (cannot settle)",
+        max_timeout_seconds: 60
+      })
+
+    requirements = X402.Offer.requirements(offer)
+
+    payload = %{
+      "x402Version" => X402.Offer.x402_version(),
+      "resource" => %{"url" => offer.resource, "description" => offer.description},
+      "accepted" => requirements,
+      "payload" => %{
+        "signature" => "0x" <> String.duplicate("00", 65),
+        "authorization" => %{
+          "from" => @burn,
+          "to" => @burn,
+          "value" => to_string(offer.amount),
+          "validAfter" => Integer.to_string(now - 60),
+          "validBefore" => Integer.to_string(now + 60),
+          "nonce" => "0x" <> Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
+        }
+      }
+    }
+
+    request = %{
+      "x402Version" => X402.Offer.x402_version(),
+      "paymentPayload" => payload,
+      "paymentRequirements" => requirements
+    }
+
+    {module, config} = cdp_facilitator()
+
+    case module.verify(request, config) do
+      {:error, {:rejected, reason}} -> {:ok, :token_accepted, reason}
+      {:ok, _} -> {:ok, :token_accepted, "isValid true (unexpected for a zero signature)"}
+      {:error, {:http_status, status}} when status in [401, 403] -> {:error, :token_refused}
+      {:error, other} -> {:error, other}
     end
   end
 
