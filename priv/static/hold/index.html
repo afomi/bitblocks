@@ -279,7 +279,7 @@
     That is about 300 million transactions, with what Bitblocks derives from them: types, fees, spends, tokens, Bitcom commands and identities.
   </p>
   <p>
-    The data is archived and restores from snapshot to a new database.
+    The data is archived as a verified database dump, and restores to a new database in about a day.
     When Bitblocks comes back, it comes back complete through 600,000.
   </p>
 </section>
@@ -293,7 +293,7 @@
   </p>
   <ul class="facts">
     <li>
-      The whole chain held about <span class="num">7.52 billion</span> transactions across <span class="num">973,549</span> blocks on 2026-11-05, and our node keeps <span class="num">{{chain_size_on_disk}}</span> of it on disk.
+      The whole chain held about <span class="num">7.52 billion</span> transactions across <span class="num">973,549</span> blocks on 2026-11-05, and our node keeps <span class="num">about 13 TB</span> of it on disk.
       Through block 600,000 is about 4% of those transactions.
       <span class="src">docs/TX_STORAGE.md; the share is derived from the header counts in docs/NODE_OFFLOAD.md</span>
     </li>
@@ -305,7 +305,7 @@
     </li>
     <li>
       Each stored transaction costs our database about <span class="num">5.3 KB</span> with its indexes, about 8 times the average transaction's own <span class="num">671</span> bytes.
-      The index through 600,000 is <span class="num">{{index_size_at_600k}}</span>.
+      The index through 600,000 is <span class="num">about 1.4 TiB</span>.
       <span class="src">Measured on 2026-11-13 and 2026-11-15, docs/STORAGE_PLAN.md</span>
     </li>
     <li>
@@ -338,15 +338,15 @@
       <tbody>
         <tr>
           <td>Running: database, hosts and storage</td>
-          <td class="amount num">{{monthly_cost_now}}</td>
+          <td class="amount num">about $450–500</td>
         </tr>
         <tr>
           <td>Our BSV node, holding the whole chain</td>
-          <td class="amount num">{{node_cost}}</td>
+          <td class="amount num">about $1,000</td>
         </tr>
         <tr>
           <td>Spun down: the archive only</td>
-          <td class="amount num">{{monthly_cost_hold}}</td>
+          <td class="amount num">about $5</td>
         </tr>
       </tbody>
     </table>
@@ -356,7 +356,7 @@
 <section aria-labelledby="ask-heading">
   <h2 id="ask-heading">The ask: two months of runway</h2>
   <div class="ask">
-    <p class="big num">{{runway_amount}}</p>
+    <p class="big num">$3,000</p>
     <p>
       Two months of runway brings Bitblocks back live and keeps it there while we sign paying clients.
     </p>
@@ -381,7 +381,7 @@
         Send BSV to our donation address:
       </p>
       <p>
-        <code>{{donation_address}}</code>
+        <code>1Hs9u37fyWZNHKC9LCmup3m1TroNzKHGoT</code>
       </p>
       <p class="muted">
         When we're back, the same address is served at <code>/api/v1/support</code>, with what it has received, read from our own index.
@@ -427,7 +427,7 @@
 
 <footer>
   <p>
-    The archive restores from snapshot to a new database, by the runbook in <a href="https://github.com/afomi/bitblocks/blob/develop/docs/RESTORE.md">docs/RESTORE.md</a>.
+    The archive is a verified database dump that restores to a new database in about a day, by the runbook in <a href="https://github.com/afomi/bitblocks/blob/develop/docs/RESTORE.md">docs/RESTORE.md</a>.
   </p>
   <p>
     Check our data without trusting us:

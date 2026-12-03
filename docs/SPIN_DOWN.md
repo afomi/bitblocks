@@ -16,19 +16,21 @@ The live app does not serve it: `hold` is not in `BitblocksWeb.static_paths/0`, 
 
 ## Placeholders to fill
 
-Ryan fills these before it goes up; each appears once, as `{{name}}`.
+The page's figures, as Ryan chose them on 2026-12-03 from infra's spin-down numbers (Cost Explorer for November, the AWS Pricing API, live resource sizes):
 
-| Placeholder | What it is |
-|---|---|
-| `{{monthly_cost_now}}` | a month of running: database, hosts and storage |
-| `{{node_cost}}` | a month of our BSV node |
-| `{{monthly_cost_hold}}` | a month spun down: the archive only |
-| `{{chain_size_on_disk}}` | the node's whole chain on disk (12.95 TB of block files on 2026-11-05, [TX_STORAGE.md](TX_STORAGE.md); infra has the current figure) |
-| `{{index_size_at_600k}}` | the database through 600,000, from infra's last measurement |
-| `{{runway_amount}}` | two months of runway, the ask |
-| `{{donation_address}}` | the address `/api/v1/support` serves as `bsv_address` ([DONATION_ADDRESS.md](DONATION_ADDRESS.md)) |
+| Figure | On the page | Source |
+| --- | --- | --- |
+| A month of running: database, hosts and storage | about $450–500 | infra, November actuals and today's sizes |
+| A month of our BSV node | about $1,000 | the sponsorship config's full-node line |
+| A month spun down: the archive only | about $5 | a verified database dump in S3 Glacier (the hold Ryan chose: option C) |
+| The node's whole chain on disk | about 13 TB | 12.95 TB of block files on 2026-11-05 ([TX_STORAGE.md](TX_STORAGE.md)); refresh with `du -sh` on the node |
+| The database through 600,000 | about 1.4 TiB | infra's projection from the last 72 hours of growth |
+| Two months of runway, the ask | $3,000 | cloud plus node, Ryan's figure |
+| Donation address | the address `/api/v1/support` serves as `bsv_address` | [DONATION_ADDRESS.md](DONATION_ADDRESS.md) |
 
-Fill them in a copy for the host, or in the file in a commit of its own once the numbers are public.
+The hold is option C: the database is dumped (verified) to S3 and the instance deleted, so a restore rebuilds every index and takes about a day.
+The page says so.
+
 Before it goes up, `grep -n '{{' priv/static/hold/index.html` prints nothing.
 
 ## Serving it while the app is down
