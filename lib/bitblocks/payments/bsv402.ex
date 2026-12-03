@@ -504,7 +504,14 @@ defmodule Bitblocks.Payments.Bsv402 do
   # (Bsv402.Confirmation). After the claimed check, so a lost response for a
   # payment already taken is still served again.
   defp not_denied(sender, opts) do
-    denied? = Keyword.get(opts, :denied?, &Confirmation.denied?/1)
+    # The same clock as the rest of the check (`:now_ms`), so a verify run at
+    # a given moment judges the deny period at that moment too.
+    denied? =
+      Keyword.get_lazy(opts, :denied?, fn ->
+        now_ms = Keyword.get_lazy(opts, :now_ms, fn -> System.system_time(:millisecond) end)
+        at = DateTime.from_unix!(now_ms, :millisecond)
+        &Confirmation.denied?(&1, at)
+      end)
 
     if denied?.(hex(sender)), do: {:error, :denied}, else: :ok
   rescue
