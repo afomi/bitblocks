@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1"
+>
+<meta
+  name="color-scheme"
+  content="light dark"
+>
+<meta
+  name="description"
+  content="Bitblocks, the open BSV index and explorer, is paused at block 600,000. Two months of runway keeps it live while we sign paying clients."
+>
+<title>Bitblocks is paused at block 600,000</title>
+<link
+  rel="icon"
+  href="data:,"
+>
+<style>
+  /* Self-contained on purpose: this page stays up while the app is spun down
+     (docs/SPIN_DOWN.md), so it makes no requests of its own.
+     Colours follow DESIGN.md's light and dark pairs (Tailwind's gray, blue,
+     amber and the brand orange); with no script there is no toggle, so the
+     page follows the reader's system setting. */
+  :root {
+    --page: #ffffff;
+    --card: #ffffff;
+    --inset: #f9fafb;
+    --border: #e5e7eb;
+    --heading: #111827;
+    --body: #374151;
+    --muted: #4b5563;
+    --link: #1d4ed8;
+    --link-hover: #1e3a8a;
+    --brand: #fd4f00;
+    --brand-text: #c23c00;
+    --pill-bg: #fef3c7;
+    --pill-text: #78350f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #111827;
+      --card: #1f2937;
+      --inset: #1f2937;
+      --border: #374151;
+      --heading: #ffffff;
+      --body: #d1d5db;
+      --muted: #9ca3af;
+      --link: #60a5fa;
+      --link-hover: #93c5fd;
+      --brand-text: #fd4f00;
+      --pill-bg: rgba(120, 53, 15, 0.4);
+      --pill-text: #fde68a;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--body);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 2rem 1rem 3rem;
+  }
+  header.site {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 2.5rem;
+  }
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    font-size: 1.125rem;
+    color: var(--heading);
+  }
+  .mark {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.2rem;
+    background: var(--brand);
+  }
+  .pill {
+    border-radius: 9999px;
+    background: var(--pill-bg);
+    color: var(--pill-text);
+    padding: 0.125rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  h1, h2, h3 { color: var(--heading); line-height: 1.25; }
+  h1 { font-size: 1.875rem; margin: 0 0 1rem; }
+  h2 {
+    font-size: 1.375rem;
+    margin: 0 0 0.75rem;
+  }
+  h3 { font-size: 1.05rem; margin: 0 0 0.25rem; }
+  p { margin: 0 0 1rem; }
+  .lead { font-size: 1.125rem; color: var(--body); }
+  .muted { color: var(--muted); font-size: 0.925rem; }
+  section {
+    padding: 2rem 0;
+    border-top: 1px solid var(--border);
+  }
+  section.first { border-top: 0; padding-top: 0; }
+  a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  a:hover { color: var(--link-hover); }
+  a.standalone { text-decoration: none; font-weight: 600; }
+  .num, code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  code {
+    font-size: 0.875em;
+    background: var(--inset);
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    padding: 0 0.25rem;
+    overflow-wrap: anywhere;
+  }
+  .height { color: var(--brand-text); font-weight: 700; }
+  ul.items {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  @media (min-width: 640px) {
+    ul.items.two { grid-template-columns: 1fr 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 1rem;
+  }
+  .card p { margin: 0; }
+  .facts {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+  }
+  .facts li {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .facts li:last-child { border-bottom: 0; }
+  .src { display: block; color: var(--muted); font-size: 0.8125rem; }
+  .table-wrap { overflow-x: auto; margin: 0 0 1rem; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.625rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8125rem; }
+  td.amount { text-align: right; white-space: nowrap; }
+  th.amount { text-align: right; }
+  caption { caption-side: bottom; text-align: left; padding-top: 0.5rem; }
+  .ask {
+    background: var(--inset);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--brand);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .ask .big { font-size: 1.5rem; font-weight: 700; color: var(--heading); }
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 1.5rem;
+    color: var(--muted);
+    font-size: 0.925rem;
+  }
+  footer ul { padding-left: 1.25rem; margin: 0 0 1rem; }
+  footer li { margin-bottom: 0.375rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="site">
+  <span class="wordmark">
+    <span
+      class="mark"
+      aria-hidden="true"
+    ></span>
+    Bitblocks
+  </span>
+  <span class="pill">Paused at block 600,000</span>
+</header>
+
+<main>
+
+<section
+  class="first"
+  aria-labelledby="what-heading"
+>
+  <h1 id="what-heading">An open index of the BSV blockchain, paused and ready to come back</h1>
+  <p class="lead">
+    Bitblocks is an open index and explorer for BSV.
+    It reads the chain from its own node into its own database, rebuilds every block's merkle root from the transactions it stores, and names the block each answer is accurate as of.
+    Its answers come from its own data, not borrowed from someone else's API.
+  </p>
+  <p>
+    Here is some of what it serves when it's running:
+  </p>
+  <ul class="items two">
+    <li class="card">
+      <h3>The live Bitcom registry</h3>
+      <p>
+        Every Bitcom namespace with the on-chain proof of who controls it.
+        Versioned snapshots, each with its sha256, so you can check the registry without trusting us.
+      </p>
+    </li>
+    <li class="card">
+      <h3>Transaction types</h3>
+      <p>
+        Every output typed against an open registry of script patterns.
+        A glossary with real examples, and counts by block for research.
+      </p>
+    </li>
+    <li class="card">
+      <h3>BEEF and merkle-proof checks</h3>
+      <p>
+        A merkle proof and a BEEF for any stored transaction.
+        Send us a BEEF from anywhere and we check its inclusion against our own headers.
+      </p>
+    </li>
+    <li class="card">
+      <h3>Elections anyone can recount</h3>
+      <p>
+        A counting rule with published test vectors.
+        One Python file recounts an election offline, from its archive and the chain alone.
+      </p>
+    </li>
+    <li class="card">
+      <h3>The open data API</h3>
+      <p>
+        Blocks, transactions, headers, addresses, tokens, protocols and managed projections.
+        A free trial key, and each caller can see its own measured usage.
+      </p>
+    </li>
+    <li class="card">
+      <h3>BSV-native payments</h3>
+      <p>
+        Pay per request in satoshis, through BRC-121.
+        Built, and ready to switch on.
+      </p>
+    </li>
+  </ul>
+</section>
+
+<section aria-labelledby="paused-heading">
+  <h2 id="paused-heading">Where it paused</h2>
+  <p>
+    <span class="height num">Complete through block 600,000</span>, mined in September 2019.
+  </p>
+  <p>
+    That means every block from the genesis block to 600,000: its header, every transaction in it, and its merkle root rebuilt from those transactions.
+    That is about 300 million transactions, with what Bitblocks derives from them: types, fees, spends, tokens, Bitcom commands and identities.
+  </p>
+  <p>
+    The data is archived as a verified database dump, and restores to a new database in about a day.
+    When Bitblocks comes back, it comes back complete through 600,000.
+  </p>
+</section>
+
+<section aria-labelledby="budget-heading">
+  <h2 id="budget-heading">The budget reality, today and ahead</h2>
+  <p>
+    BSV is an industrial-scale chain.
+    The first 600,000 blocks are a small part of it.
+    The blocks after them grow from megabytes to gigabytes, and an index of every transaction at the tip is a global, web-scale data system.
+  </p>
+  <ul class="facts">
+    <li>
+      The whole chain held about <span class="num">7.52 billion</span> transactions across <span class="num">973,549</span> blocks on 2026-11-05, and our node keeps <span class="num">about 13 TB</span> of it on disk.
+      Through block 600,000 is about 4% of those transactions.
+      <span class="src">docs/TX_STORAGE.md; the share is derived from the header counts in docs/NODE_OFFLOAD.md</span>
+    </li>
+    <li>
+      Blocks past 600,000 are far denser.
+      Block 643,055 holds about <span class="num">1.8 million</span> transactions, and block 755,880 about <span class="num">2.8 million</span> in about <span class="num">2.3 GB</span>.
+      A single transaction may be up to <span class="num">1 GB</span> by consensus.
+      <span class="src">docs/LARGE_BLOCKS.md, docs/SYSTEM_ARCHITECTURE.md, docs/blog/2026-11-12-big-blocks-big-transactions.md</span>
+    </li>
+    <li>
+      Each stored transaction costs our database about <span class="num">5.3 KB</span> with its indexes, about 8 times the average transaction's own <span class="num">671</span> bytes.
+      The index through 600,000 is <span class="num">about 1.4 TiB</span>.
+      <span class="src">Measured on 2026-11-13 and 2026-11-15, docs/STORAGE_PLAN.md</span>
+    </li>
+    <li>
+      Kept in that shape, a row for every transaction at the tip is about <span class="num">30 to 73 TB</span>, and the top of that range is past the 64 TiB limit of a single managed database instance.
+      <span class="src">Derived, docs/STORAGE_PLAN.md, section 2</span>
+    </li>
+    <li>
+      On the way to 600,000 the database ran at its I/O ceiling: the sync sustained about <span class="num">4,460</span> IOPS against a baseline of <span class="num">3,600</span>, and ran out of burst about 9 hours a day.
+      <span class="src">docs/NODE_OFFLOAD.md</span>
+    </li>
+  </ul>
+  <p>
+    So the way forward is an industrial design: the raw bytes in object storage, an index that keeps only what queries need, and readers that run in parallel across the chain.
+    That is a funded system, run as a service.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <caption class="muted">
+        Monthly costs, from our bills.
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">What it costs</th>
+          <th
+            scope="col"
+            class="amount"
+          >A month</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Running: database, hosts and storage</td>
+          <td class="amount num">about $450–500</td>
+        </tr>
+        <tr>
+          <td>Our BSV node, holding the whole chain</td>
+          <td class="amount num">about $1,000</td>
+        </tr>
+        <tr>
+          <td>Spun down: the archive only</td>
+          <td class="amount num">about $5</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="ask-heading">
+  <h2 id="ask-heading">The ask: two months of runway</h2>
+  <div class="ask">
+    <p class="big num">$3,000</p>
+    <p>
+      Two months of runway brings Bitblocks back live and keeps it there while we sign paying clients.
+    </p>
+  </div>
+  <p>
+    If you build on BSV, hold it, or want its data open and checkable, here is how to help:
+  </p>
+  <ul class="items">
+    <li class="card">
+      <h3>Sponsor</h3>
+      <p>
+        Cover the node and hosting through our sponsor page.
+        <a
+          class="standalone"
+          href="https://visibledao.com/bitblocks/"
+        >Sponsor Bitblocks</a>
+      </p>
+    </li>
+    <li class="card">
+      <h3>Pay in BSV</h3>
+      <p>
+        Send BSV to our donation address:
+      </p>
+      <p>
+        <code>1Hs9u37fyWZNHKC9LCmup3m1TroNzKHGoT</code>
+      </p>
+      <p class="muted">
+        When we're back, the same address is served at <code>/api/v1/support</code>, with what it has received, read from our own index.
+      </p>
+    </li>
+    <li class="card">
+      <h3>Become a paying client</h3>
+      <p>
+        API plans, bulk downloads of raw blocks, and managed or filtered instances of the index.
+        <a href="https://bitblocks.app/pricing">Pricing</a> is live again once we're restored; until then, write to us and we'll quote you.
+      </p>
+    </li>
+    <li class="card">
+      <h3>Talk to us</h3>
+      <p>
+        <a
+          class="standalone"
+          href="mailto:enterprise@bitblocks.app"
+        >enterprise@bitblocks.app</a>
+      </p>
+    </li>
+  </ul>
+</section>
+
+<section aria-labelledby="next-heading">
+  <h2 id="next-heading">What a paying client gets, and what's next</h2>
+  <p>
+    A client gets the index as a service: higher API limits with usage you can see, raw block files checked against their block hashes, and a projection of just the transactions you care about, hydrated from history and followed live.
+    A tip lane keeps a client's slice current at the chain tip while the full index catches up.
+  </p>
+  <p>
+    With funding, the path from 600,000 to the tip follows our storage plan.
+    The raw bytes move to object storage as verified block objects, the decoded copies go, and duplicate indexes are dropped, which takes a stored transaction from about 5.3 KB to about 2.3 KB.
+    The plan also weighs keeping full rows only for the transactions an index serves, with a compact locator for the rest.
+    Then the sync resumes past 600,000 in that shape.
+  </p>
+  <p class="muted">
+    Read the plan: <a href="https://github.com/afomi/bitblocks/blob/develop/docs/STORAGE_PLAN.md">docs/STORAGE_PLAN.md</a>.
+  </p>
+</section>
+
+</main>
+
+<footer>
+  <p>
+    The archive is a verified database dump that restores to a new database in about a day, by the runbook in <a href="https://github.com/afomi/bitblocks/blob/develop/docs/RESTORE.md">docs/RESTORE.md</a>.
+  </p>
+  <p>
+    Check our data without trusting us:
+  </p>
+  <ul>
+    <li>
+      Merkle proofs and BEEF, checked against block headers: <a href="https://github.com/afomi/bitblocks/blob/develop/docs/MERKLE_PROOFS.md">how proofs work</a>.
+    </li>
+    <li>
+      The interoperability test vectors, served at <code>/interop/vectors/v1.json</code> when we're back: <a href="https://github.com/afomi/bitblocks/blob/develop/docs/INTEROP_KIT.md">the kit</a>.
+    </li>
+    <li>
+      The election recount tool, one Python 3 file: <a href="https://github.com/afomi/bitblocks/blob/develop/priv/static/elections/recount.py">recount.py</a>.
+    </li>
+  </ul>
+  <p>
+    Bitblocks is open source: <a href="https://github.com/afomi/bitblocks">github.com/afomi/bitblocks</a>.
+  </p>
+</footer>
+
+</div>
+</body>
+</html>
