@@ -225,6 +225,10 @@ Delete any manual snapshot taken only for the rehearsal, and list the snapshots 
 
 ## 3. The final archive (Infra)
 
+For the spin-down after block 600,000, infra's own runbook supersedes this section: the hold is a verified dump only (Ryan, 2026-12-03), taken from the quiet source with the hosts at 0, written to S3 in `GLACIER_IR` from the start, with no snapshot kept.
+Section 6 restores it.
+This section stays as the path that keeps a snapshot.
+
 When Ryan calls it, with the sync stopped (`index.stopped` or `paused` on `/api/v1/status`):
 
 1. Quiet the source as in 2.0, and leave it quiet to the end of step 3.
@@ -276,6 +280,12 @@ When Ryan calls it, with the sync stopped (`index.stopped` or `paused` on `/api/
 
 ## 4. Bringing it back
 
+Which path applies:
+
+- **A kept RDS snapshot exists:** restore it (section 2.1, `restore-db-instance-from-db-snapshot`), then the steps below.
+  It is the faster way back: 30 to 60 minutes to `available`, then hours of slow first reads.
+- **Only the dump exists**, as in the spin-down hold from December 2026: follow section 6, which ends with the same steps.
+
 1. **Infra.** Restore the newest archive to a new instance: from a kept snapshot (section 2.1), or from the dump (section 3, step 5), which allows a smaller volume.
    A dump in Glacier Deep Archive takes up to 12 hours to restore to S3 first (up to 48 for bulk).
 2. **Infra.** Run `restore_check(unbounded: :exact)` against it with `bin/bitblocks eval`; it must print the archive's reference fingerprints and `OK`.
@@ -321,3 +331,196 @@ Prices are us-east-1 list prices on 2026-11-17 (est.); check them before the run
 
 So the long-term archive costs about $2 a month in the dump and the block objects, against about $55 for a kept snapshot.
 The rehearsal costs a few dollars; the time that matters is the day of infra's attention, most of it waiting on the cold volume.
+
+## 6. Restore from the archive dump (the spin-down hold)
+
+How anyone with AWS access brings Bitblocks back from the dump that the spin-down left, with no snapshot to start from.
+Every step is **Infra**, and each one that creates or changes a resource waits for Ryan's go, because it starts billing.
+Infra's runbook holds the account's own names (the bucket, the subnet group, the security groups); this public page says "the private archive bucket" and the like.
+
+### 6.1 Before you start
+
+- AWS access that can read the private archive bucket, create an RDS instance and an EC2 instance in the app's VPC, read the `bitblocks/prod` secret, pull the image from ECR, and apply infra's Terraform for the hosts and DNS.
+- A restore box: one throwaway EC2 instance in the VPC, in the same availability zone as the new database, with the app's security group, an instance role that reads the archive prefix and the secret, and a `Name` that does not start with `bitblocks` (deploys target `bitblocks*`).
+  Give it a data volume at `/dump` larger than the dump, and `pg_restore` of the dump's Postgres major version (16 at the spin-down), `docker`, `jq` and the AWS CLI.
+  The box infra used for the dump (a 1,000 GB gp3 volume at 6,000 IOPS and 500 MB/s) is the model.
+- The release SHA the archive records, so the image that wrote it is the one that checks it.
+- About a day, most of it waiting (6.9).
+
+### 6.2 Find the dump and its manifest
+
+The dump lives under `s3://<the private archive bucket>/bitblocks/<yyyymmdd>/`, one folder per archive date:
+
+| Object | What it is |
+|---|---|
+| `dump/` | the `pg_dump --format=directory` output: `toc.dat` and one compressed file per table's data |
+| `dump.sha256` | the manifest: one `sha256sum` line per file in `dump/`, taken on the box before the upload |
+| `check-source.txt` | `restore_check(unbounded: :exact)` on the quiet source at dump time: the reference fingerprints, `complete_through`, the Postgres version and the host |
+| `check-restore.txt` | the same check on the rehearsal's restore, which matched |
+
+```bash
+ARCHIVE='s3://<the private archive bucket>/bitblocks'
+aws s3 ls "$ARCHIVE/"                                   # the dates; take the newest unless told otherwise
+A="$ARCHIVE/<yyyymmdd>"
+aws s3 ls --recursive --summarize "$A/dump/" | tail -2  # object count and total size
+```
+
+The dump is in `GLACIER_IR`, so it reads back at once, with no restore request first.
+Only if it has since been moved to `DEEP_ARCHIVE` does each object need `aws s3api restore-object` and a wait of 12 to 48 hours.
+
+### 6.3 Check every file before restoring
+
+Read the dump back into an empty directory, then check it against its manifest.
+`sha256sum -c` checks only the files it lists, so count the files too:
+
+```bash
+mkdir -p /dump/from-s3
+time aws s3 sync "$A/dump/" /dump/from-s3/
+aws s3 cp "$A/dump.sha256" /dump/dump.sha256
+aws s3 cp "$A/check-source.txt" /dump/check-source.txt
+(cd /dump/from-s3 && sha256sum --quiet -c /dump/dump.sha256) && echo "SHA256 OK"
+[ "$(find /dump/from-s3 -type f | wc -l)" -eq "$(wc -l < /dump/dump.sha256)" ] && echo "FILE COUNT OK"
+pg_restore --list /dump/from-s3 | head -12              # "Dumped from database version: 16.x"
+grep -E 'fingerprint|chain digest|complete_through' /dump/check-source.txt
+tail -1 /dump/check-source.txt                          # OK
+```
+
+Go on only when both `SHA256 OK` and `FILE COUNT OK` print, the table of contents names the Postgres version, and the source's check ended `OK`.
+A mismatch means the copy in S3 is not what was dumped: stop, and look for another archive date.
+
+### 6.4 Create the instance
+
+An empty RDS instance, in the app's network, on the dump's Postgres major version:
+
+```bash
+aws rds create-db-instance --db-instance-identifier bitblocks-restore-<yyyymmdd> \
+  --engine postgres --engine-version <the dump's major, 16> \
+  --db-instance-class db.m7g.xlarge \
+  --storage-type gp3 --allocated-storage 1700 --max-allocated-storage 2000 \
+  --db-name bitblocks_prod \
+  --master-username bitblocks_admin --manage-master-user-password \
+  --db-subnet-group-name <the app's DB subnet group> --vpc-security-group-ids <the DB security group> \
+  --availability-zone <the restore box's zone> --backup-retention-period 0 \
+  --no-publicly-accessible --no-multi-az --deletion-protection
+aws rds wait db-instance-available --db-instance-identifier bitblocks-restore-<yyyymmdd>
+aws rds describe-db-instances --db-instance-identifier bitblocks-restore-<yyyymmdd> \
+  --query 'DBInstances[0].[DBInstanceStatus,EngineVersion,DBInstanceClass,StorageType,AllocatedStorage,Endpoint.Address]'
+```
+
+It must read `available`, a 16.x engine, gp3 and the storage asked for.
+
+- **Class:** db.m7g.xlarge, the size the sync finished on; the index builds use its memory and CPU.
+  It can go down a size once the app is back, if the load allows.
+- **Storage:** about 1.4 TiB of data and indexes at 600,000, so 1,700 GB of gp3 leaves headroom for the restore and the next blocks.
+  RDS storage never shrinks, so size it from `check-source.txt` and the plan beyond 600,000 ([STORAGE_PLAN.md](STORAGE_PLAN.md)), not from the old instance's allocation.
+- **Version:** the dump's major version, which `pg_restore --list` and `check-source.txt` both name.
+  A newer major would need a `pg_restore` of that version and a fresh check of the app on it; keep the same one.
+- **Backups:** retention 0 while restoring, so no backup competes with the load; they go back on before the app writes (6.8).
+
+### 6.5 Recreate the app role
+
+Roles are not in a dump: `pg_dump` writes one database, and roles belong to the server.
+The dump was also taken with `--no-owner --no-privileges`, so its objects are owned by whoever restores them.
+The app runs `bin/migrate` on every deploy, which alters tables, so the user in the secret's `DATABASE_URL` must own them.
+
+Read which user the app connects as, without printing the password:
+
+```bash
+aws secretsmanager get-secret-value --secret-id bitblocks/prod --query SecretString --output text \
+  | jq -r .DATABASE_URL | sed -E 's#^[a-z]+://([^:@]+).*#\1#'
+```
+
+If that user is the new instance's master user, there is nothing to create: restore as it, and put the instance's password in the secret in 6.8.
+Otherwise create it now, before the restore, and make it the database's owner, so the restore can run as it.
+On the box, connected as the master user (its password is in the secret RDS manages for the instance):
+
+```bash
+NEW_SECRET=$(aws rds describe-db-instances --db-instance-identifier bitblocks-restore-<yyyymmdd> --query 'DBInstances[0].MasterUserSecret.SecretArn' --output text)
+export PGHOST=$(aws rds describe-db-instances --db-instance-identifier bitblocks-restore-<yyyymmdd> --query 'DBInstances[0].Endpoint.Address' --output text)
+export PGUSER=$(aws secretsmanager get-secret-value --secret-id "$NEW_SECRET" --query SecretString --output text | jq -r .username)
+export PGPASSWORD=$(aws secretsmanager get-secret-value --secret-id "$NEW_SECRET" --query SecretString --output text | jq -r .password)
+export PGDATABASE=bitblocks_prod PGSSLMODE=require
+APP_USER=<the user printed above>
+APP_PASSWORD=$(openssl rand -hex 24)   # goes into the secret in 6.8, never into a file or the repo
+psql -v ON_ERROR_STOP=1 -v app="$APP_USER" -v pw="$APP_PASSWORD" <<'SQL'
+CREATE ROLE :"app" LOGIN PASSWORD :'pw';
+GRANT :"app" TO CURRENT_USER;
+ALTER DATABASE bitblocks_prod OWNER TO :"app";
+SQL
+psql -c '\du'
+```
+
+`\du` must list the app user, and the master user as a member of it.
+
+### 6.6 Restore, then analyze
+
+`pg_restore --jobs` loads the tables in parallel, then builds every index and constraint, which is most of the time.
+`--role` runs it as the app user, so the app owns what it creates; leave `--role` out when the app connects as the master user.
+
+```bash
+time pg_restore --jobs=4 --no-owner --no-privileges --exit-on-error \
+  --role="$APP_USER" --dbname=bitblocks_prod /dump/from-s3; echo "pg_restore exit $?"
+time vacuumdb --analyze-only --jobs=4 bitblocks_prod
+psql -c "select count(*) as not_owned_by_app from pg_tables where schemaname = 'public' and tableowner <> '$APP_USER'"
+```
+
+`pg_restore` must exit 0 (`--exit-on-error` stops at the first error rather than carrying on), and the last query must print 0.
+`ANALYZE` matters: without statistics the planner guesses, and the first pages are slow.
+`transactions` is one table, so its load and its indexes set the time; `--jobs` above the box's cores buys nothing.
+
+### 6.7 Check it against the fingerprint recorded at dump time
+
+Run the release image's read-only check against the restore, with exact counts, as at dump time (2.2):
+
+```bash
+IMG=<the ECR repository>/bitblocks:<the release SHA recorded with the archive>
+aws secretsmanager get-secret-value --secret-id bitblocks/prod --query SecretString --output text \
+  | jq -r 'to_entries[] | "\(.key)=\(.value)"' > ~/app.env && chmod 600 ~/app.env
+NEW_URL="ecto://$PGUSER:$(jq -rn --arg p "$PGPASSWORD" '$p|@uri')@$PGHOST/bitblocks_prod"
+time docker run --rm --network host --env-file ~/app.env -e DATABASE_URL="$NEW_URL" \
+  -e NODE_ROLE=reader -e CLUSTER_EC2_TAG=off -e STORE_BLOCK_OBJECTS=false \
+  "$IMG" /app/bin/bitblocks eval 'Bitblocks.Release.restore_check(unbounded: :exact)' | tee /dump/check-restore.txt
+diff <(grep -E 'fingerprint|chain digest|complete_through' /dump/check-source.txt) \
+     <(grep -E 'fingerprint|chain digest|complete_through' /dump/check-restore.txt) && echo "FINGERPRINTS MATCH"
+tail -1 /dump/check-restore.txt
+rm ~/app.env
+```
+
+It passes only when the host it prints is the new instance's endpoint, `FINGERPRINTS MATCH` prints (`fingerprint` **and** `full fingerprint`, so every table, `spend_index` included, came back whole), and the last line is exactly `OK`.
+Anything else: stop, keep the instance for a look, and do not point the app at it.
+Section 2.2 says what each line means and where a mismatch lies.
+
+### 6.8 Point the app at it, scale up, and switch DNS back
+
+1. Turn backups back on, and read the retention back:
+
+   ```bash
+   aws rds modify-db-instance --db-instance-identifier bitblocks-restore-<yyyymmdd> --backup-retention-period 3 --apply-immediately
+   aws rds wait db-instance-available --db-instance-identifier bitblocks-restore-<yyyymmdd>
+   aws rds describe-db-instances --db-instance-identifier bitblocks-restore-<yyyymmdd> --query 'DBInstances[0].BackupRetentionPeriod'
+   ```
+
+2. Put the instance back under Terraform in the infra repo (`terraform import` into the database module), so it is managed like the old one.
+3. Set the secret's `DATABASE_URL` to the new endpoint, with the app user and the password from 6.5 (or the master user's), and read back only its host: `jq -r .DATABASE_URL | sed -E 's#.*@([^/:]+).*#\1#'` on the secret must print the new endpoint.
+4. Clear `SYNC_STOP_AT_HEIGHT` in the secret, or raise it to what the storage plan allows; otherwise the sync stays at 600,000.
+5. Scale the hosts back up: `instance_count = 2` in infra's app config, plan, apply, then read back 2 desired and 2 running.
+6. Deploy (`.github/workflows/restart.yml`), which writes the secret to the hosts and runs `bin/migrate` for any migration newer than the archive.
+7. Check the app on its own, before the domain moves: on a host, `curl -fsS http://127.0.0.1:<port>/api/v1/status | jq '{index, this_node}'` names `complete_through` 600,000, and one node is the writer.
+8. Switch DNS back from the hold page: `hold_page_live = false` in infra, then the two applies in reverse order (the hold records first, then the load balancer's), as infra's runbook says.
+9. Confirm: `curl -s https://bitblocks.app/api/v1/status | jq .index` is the app's JSON, not the page, and `/syncing` shows the sync moving from 600,001.
+10. Then the rest of [SPIN_DOWN.md](SPIN_DOWN.md), "Switching back", and terminate the restore box.
+
+### 6.9 How long it takes
+
+Infra's estimates for about 1.4 TiB at 600,000, **to be replaced by the rehearsal's measured numbers** (infra records them on https://github.com/afomi/bitblocks/issues/55 when it proves the dump restores, before the old instance is deleted):
+
+| Step | Time (est.) |
+|---|---|
+| Restore box and instance up | under an hour |
+| Read the dump back from S3, and check its sha256s | about 1 hour |
+| `pg_restore --jobs=4`, with index builds, then `ANALYZE` | 8 to 16 hours |
+| `restore_check(unbounded: :exact)` | 1 to 3 hours |
+| Secret, hosts, deploy, DNS | about 1 hour |
+| **From go to the app answering** | **about a day** |
+
+Unlike a snapshot, a restored dump doesn't load lazily from S3: the restore wrote every block of the volume, so the first reads run at full speed.

@@ -7,23 +7,40 @@ Docs entrypoint: `docs/INDEX.md`.
 Design rules (authoritative for every page's look and markup): [DESIGN.md](DESIGN.md).
 Completed-work history (pre-Issues): `product-cycle/BACKLOG.md`.
 
-## Where it stands (2026-11-20)
+## Where it stands (2026-12-04)
 
-Prod is `ok`: complete through block 394,132 of 976,334 known, stopping by itself at 600,000 until the storage plan says otherwise (`index.stop_height` on `/api/v1/status`).
-The storage plan (https://github.com/afomi/bitblocks/issues/96), the index drops (https://github.com/afomi/bitblocks/issues/92) and the block objects (https://github.com/afomi/bitblocks/issues/94) are done and closed.
-The sync loop is in [docs/SYNCING.md](docs/SYNCING.md); the measured storage numbers are in [docs/STORAGE_PLAN.md](docs/STORAGE_PLAN.md).
+Bitblocks is pausing at block 600,000.
+The sync stops there by itself (`index.stop_height` on `/api/v1/status`), expected about 2026-12-06; it was complete through 557,210 on 2026-12-04.
+Once it stops, prod is complete through 600,000: every block 0 to 600,000 with its merkle root rebuilt and every tx stored.
+Then Bitblocks spins down until funding or paying clients arrive.
+
+- **The hold** is a verified `pg_dump --format=directory` in the private archive bucket, stored as `GLACIER_IR`, with a sha256 manifest and `restore_check` fingerprints from the quiet source; the database instance is deleted and no snapshot is kept (Ryan, 2026-12-03).
+  Infra runs it from its own spin-down runbook, a step at a time on Ryan's go, and proves the dump restores before anything is deleted: https://github.com/afomi/bitblocks/issues/55
+- **The page:** bitblocks.app serves a static placeholder, `priv/static/hold/index.html`, that asks for two months of runway ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
+- **The public artifacts:** before the hosts go down, `scripts/export_public_artifacts.sh` exports the headers 0 to 600,000, the interop vectors and the Bitcom snapshots, checked, for the GitHub release `archive-600000` that the page links to ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
+
+Restarting needs three things:
+
+1. Funding or paying clients: the page's ask, the sponsorship (https://github.com/afomi/bitblocks/issues/26) and the paid lines below.
+2. The restore: [docs/RESTORE.md](docs/RESTORE.md) section 6 brings it back from the dump in about a day, until the rehearsal measures it.
+3. The storage plan beyond 600,000: [docs/STORAGE_PLAN.md](docs/STORAGE_PLAN.md) (raw bytes to block objects, no decoded copies, no duplicate indexes), so the sync resumes in that shape rather than at today's size per tx.
+
+The sync loop is in [docs/SYNCING.md](docs/SYNCING.md).
 
 ## Now
 
-**The archive, then the election dogfood.**
-Without funding, Bitblocks spins down by 2026-12-31, so an archive that restores comes first.
+**The spin-down, in order.**
 
-1. Archive to S3 and rehearse a restore: https://github.com/afomi/bitblocks/issues/55
-   The runbook is [docs/RESTORE.md](docs/RESTORE.md), with `Release.restore_check/1` to compare a restore with its source; the rehearsal itself is infra's.
-2. The election dogfood: the Public Blockchain Association elects its board on Bitblocks, then Modular City runs the same flow; design in [docs/ELECTION_DOGFOOD.md](docs/ELECTION_DOGFOOD.md).
-   Epic: https://github.com/afomi/bitblocks/issues/140; the counting rule and its v0 vectors are live (https://github.com/afomi/bitblocks/issues/136), and so is the tip lane, dormant until an election projection exists and Ryan starts it (https://github.com/afomi/bitblocks/issues/139).
-   The read side is `/elections` and `GET /api/v1/elections/:outpoint`.
-   Still open: a wallet ballot in qart, `/elections/new`, an archive button, and one `app` name for the record format, plus MIT or CC0 for the vectors.
+1. Wait for the stop: `complete_through` 600,000 and `index.stopped` on `/api/v1/status`.
+2. Export the public artifacts and publish `archive-600000`, while the app still answers ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
+3. Infra's runbook, on Ryan's go: the hold page up, the hosts to 0, DNS to the page, the dump, the restore from S3 that proves it, then the deletes: https://github.com/afomi/bitblocks/issues/55
+4. Record the measured restore times on that issue, and replace the estimates in [docs/RESTORE.md](docs/RESTORE.md) section 6.9.
+
+Deploys are held from the hold page's step on, as infra's runbook says.
+
+Parked with the pause, ready to resume: the election dogfood ([docs/ELECTION_DOGFOOD.md](docs/ELECTION_DOGFOOD.md), epic https://github.com/afomi/bitblocks/issues/140).
+The counting rule and its vectors, `/elections`, `/elections/new`, the archive and the offline recount are built (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138), and so is the tip lane (https://github.com/afomi/bitblocks/issues/139).
+Still open: a wallet ballot in qart (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
 
 The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the funded address, https://github.com/afomi/bitblocks/issues/58.
 
@@ -87,7 +104,7 @@ The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the 
 - REVIVE unwriter's stack: https://github.com/afomi/bitblocks/issues/25
 - Managed projections: https://github.com/afomi/bitblocks/issues/29
 - Tx store: https://github.com/afomi/bitblocks/issues/33
-- Also open: https://github.com/afomi/bitblocks/issues/68 · https://github.com/afomi/bitblocks/issues/75 · https://github.com/afomi/bitblocks/issues/83
+- Also open: https://github.com/afomi/bitblocks/issues/68 · https://github.com/afomi/bitblocks/issues/75 · https://github.com/afomi/bitblocks/issues/83 · https://github.com/afomi/bitblocks/issues/147 · https://github.com/afomi/bitblocks/issues/155 · https://github.com/afomi/bitblocks/issues/168 · https://github.com/afomi/bitblocks/issues/175 · https://github.com/afomi/bitblocks/issues/212
 
 ## Deferred
 
