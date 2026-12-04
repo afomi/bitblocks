@@ -37,4 +37,10 @@ defmodule BitblocksWeb.HoldPageTest do
     assert page() =~ "Complete through block 600,000"
     assert page() =~ "The ask: two months of runway"
   end
+
+  test "the headers, vectors and Bitcom snapshots point at the archive release" do
+    release = ~s(href="https://github.com/afomi/bitblocks/releases/tag/archive-600000")
+    assert length(String.split(page(), release)) - 1 == 3
+    refute page() =~ "/interop/vectors/v1.json</code> when we're back"
+  end
 end

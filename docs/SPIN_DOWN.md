@@ -1,14 +1,53 @@
 # Spin-down placeholder
 
-What bitblocks.app shows while the app is spun down after block 600,000, and how to switch back.
-Status: draft for Ryan, 2026-12-02; nothing here is live.
-Related: [RESTORE.md](RESTORE.md) (the archive and bringing it back), [STORAGE_PLAN.md](STORAGE_PLAN.md) and [NODE_OFFLOAD.md](NODE_OFFLOAD.md) (the figures the page cites).
+What bitblocks.app shows while the app is spun down after block 600,000, what we export first so it can still be checked, and how to switch back.
+Status: the page is final (Ryan, 2026-12-03); nothing here is live yet.
+Infra runs the spin-down from its own runbook; the hold is a verified database dump in S3, restored by [RESTORE.md](RESTORE.md) section 6.
+Related: [STORAGE_PLAN.md](STORAGE_PLAN.md) and [NODE_OFFLOAD.md](NODE_OFFLOAD.md) (the figures the page cites).
+
+## The public artifacts, exported before the hosts go down
+
+What anyone can check without trusting us should outlive the pause, so it goes to a GitHub release, not only into the private dump.
+`scripts/export_public_artifacts.sh` reads only open routes from `https://bitblocks.app` and writes, flat, into one directory:
+
+- every header from 0 to 600,000 as `headers_0_600000.bin` (80 bytes each, in height order) and `headers_0_600000.json` (each height's hash and `num_tx`, and the `.bin`'s sha256), from `GET /api/v1/headers`;
+- the Bitcom registry, `/bitcom.json`, and `/api/v1/bitcom/snapshots` with each version's exact bytes;
+- the interop vectors (`/interop/vectors/v1.json` and its licence, `/interop/bsv402/v0.json`, `/interop/elections/count/v0.json`), and `/elections/recount.py` and `/elections/recount.html`;
+- `/api/v1/status` and `/api/v1/support`, the state at export;
+- `MANIFEST.md` (each file, its route, the export time, `complete_through` and the release sha) and `SHA256SUMS` over all of them.
+
+It fails loudly on any check, and prints `EXPORT OK` only at the end.
+The checks: the headers are contiguous, exactly 600,001, each verified and canonical, each hash recomputed from its 80 bytes, each meeting its own bits and naming the hash before it; the `.bin` is read back against its index; each Bitcom snapshot hashes to its listed sha256; every JSON file parses; `SHA256SUMS` checks with the system's own tool.
+It paces requests 2.2 seconds apart, under the anonymous 30 a minute, and on a 402 or 429 waits the `Retry-After` the server sends; the whole run is about 320 requests, about 15 minutes.
+`scripts/export_public_artifacts.sh --self-test` checks the helpers offline on a tiny made-up chain, and `test/bitblocks/export_public_artifacts_test.exs` runs it in CI.
+
+**When:** after the sync stops at 600,000 (infra's step 1), and before the hosts go to 0, while the app still answers.
+The script refuses to run while `complete_through` is below 600,000.
+
+```bash
+OUT=~/bitblocks-archive-600000        # any empty directory outside the repo
+scripts/export_public_artifacts.sh "$OUT"
+(cd "$OUT" && shasum -a 256 -c SHA256SUMS)
+```
+
+An interrupted run can start again with the same directory: the header pages already fetched are kept in `$OUT/.work`, and removed on success.
+
+**Publish it** as the release `archive-600000`, with every file as an asset (Ryan or the coordinating session, not a background agent):
+
+```bash
+gh release create archive-600000 "$OUT"/* --repo afomi/bitblocks --target develop \
+  --title "Archive at block 600,000" --notes-file "$OUT/MANIFEST.md"
+gh release view archive-600000 --repo afomi/bitblocks --json assets --jq ".assets | length"   # 17 with three Bitcom snapshots
+```
+
+Then download the assets into an empty directory and check `SHA256SUMS` there, so what's published is what was checked.
+The release must exist before DNS moves to the page: the page's footer links to https://github.com/afomi/bitblocks/releases/tag/archive-600000 for the headers, the vectors and the Bitcom snapshots.
 
 ## The page
 
 One file: `priv/static/hold/index.html`.
 It is self-contained: inline CSS, no scripts, no fonts, no images, no cookies and no requests of its own, so it opens from a file and from any static host.
-Every external URL in it is a plain `<a href>` (the sponsor page, `/pricing`, GitHub docs and `mailto:`).
+Every external URL in it is a plain `<a href>` (the sponsor page, `/pricing`, GitHub docs, the `archive-600000` release and `mailto:`).
 It follows the reader's light or dark setting, since a toggle would need a script.
 
 The live app does not serve it: `hold` is not in `BitblocksWeb.static_paths/0`, so `Plug.Static` skips it and `/hold/index.html` is a 404.
@@ -35,26 +74,18 @@ Before it goes up, `grep -n '{{' priv/static/hold/index.html` prints nothing.
 
 ## Serving it while the app is down
 
-Infra chooses one; each serves the same file at `https://bitblocks.app/` and answers every other path with it.
+Infra chose S3 and CloudFront (2026-12-03): its own bucket and distribution, the existing certificate, and the apex and `www` pointed at it (`www` answers a 301 to the apex).
+`/` answers 200 with the page; every other path answers the page with a **404**, so old links still show a person the page, and crawlers and API clients get an honest status.
+Infra's runbook has the steps and their checks.
+The other options weighed were the load balancer's fixed response (its body is capped at 1,024 bytes, too small for the page) and a static host behind the load balancer (it keeps a host running).
 
-1. **S3 and CloudFront.**
-   Upload the file to a bucket as `index.html` with `Content-Type: text/html; charset=utf-8`, put CloudFront in front, and point the domain at it.
-   Set both the 403 and 404 custom error responses to `/index.html` with status 503, so old links land on the page.
-   Costs the least to keep, and survives the load balancer being removed.
-2. **The load balancer's fixed response.**
-   A listener rule with a fixed response of 503, `text/html`, and the page as its body.
-   A fixed response body is limited to 1,024 bytes, so this needs a trimmed version of the page; it suits only a short window.
-3. **A small static host on the existing load balancer.**
-   Point the target group at any static server holding the file.
-   Keeps the certificate and the domain as they are, but keeps a host running.
-
-Whichever it is, confirm it: `curl -sI https://bitblocks.app/` shows the status and content type chosen, and the body contains "Complete through block 600,000".
-A 503 with `Retry-After` tells crawlers the outage is temporary.
+Confirm it: `curl -sI https://bitblocks.app/` answers 200 with `text/html`, the body's sha256 equals the file's, and the body contains "Complete through block 600,000".
 
 ## Switching back
 
-1. Restore the database from the archive ([RESTORE.md](RESTORE.md)) and deploy the app.
-2. Confirm the app answers on its own: `GET /api/v1/status` gives `index.complete_through` of 600,000 and `index.stopped: true`.
-3. Point the domain back at the app's load balancer, or remove the fixed-response rule.
+1. Restore the database from the dump ([RESTORE.md](RESTORE.md) section 6), point the app at it and scale the hosts up.
+2. Confirm the app answers on its own: `GET /api/v1/status` gives `index.complete_through` of 600,000.
+3. Point the domain back at the app's load balancer (`hold_page_live = false` in infra, two applies).
 4. Confirm `curl -s https://bitblocks.app/api/v1/status` is the app's JSON, not the page.
-5. Tear down the bucket, distribution or host that served the page, and read back that it is gone.
+5. Tear down the bucket and distribution that served the page, and read back that they are gone.
+   The `archive-600000` release stays: it is the public record of the pause.
