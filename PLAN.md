@@ -7,17 +7,17 @@ Docs entrypoint: `docs/INDEX.md`.
 Design rules (authoritative for every page's look and markup): [DESIGN.md](DESIGN.md).
 Completed-work history (pre-Issues): `product-cycle/BACKLOG.md`.
 
-## Where it stands (2026-12-04)
+## Where it stands (2026-12-06)
 
-Bitblocks is pausing at block 600,000.
-The sync stops there by itself (`index.stop_height` on `/api/v1/status`), expected about 2026-12-06; it was complete through 557,210 on 2026-12-04.
-Once it stops, prod is complete through 600,000: every block 0 to 600,000 with its merkle root rebuilt and every tx stored.
-Then Bitblocks spins down until funding or paying clients arrive.
+Bitblocks is paused at block 600,000.
+The sync stopped there on 2026-12-06 at 08:15Z: every block 0 to 600,000 with its merkle root rebuilt and every tx stored.
+The public artifacts are released, checked, at https://github.com/afomi/bitblocks/releases/tag/archive-600000.
+The hosts are at 0 and bitblocks.app serves the hold page.
+Bitblocks stays spun down until funding or paying clients arrive.
 
 - **The hold** is a verified `pg_dump --format=directory` in the private archive bucket, stored as `GLACIER_IR`, with a sha256 manifest and `restore_check` fingerprints from the quiet source; the database instance is deleted and no snapshot is kept (Ryan, 2026-12-03).
   Infra runs it from its own spin-down runbook, a step at a time on Ryan's go, and proves the dump restores before anything is deleted: https://github.com/afomi/bitblocks/issues/55
 - **The page:** bitblocks.app serves a static placeholder, `priv/static/hold/index.html`, that asks for two months of runway ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
-- **The public artifacts:** before the hosts go down, `scripts/export_public_artifacts.sh` exports the headers 0 to 600,000, the interop vectors and the Bitcom snapshots, checked, for the GitHub release `archive-600000` that the page links to ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
 
 Restarting needs three things:
 
@@ -29,18 +29,15 @@ The sync loop is in [docs/SYNCING.md](docs/SYNCING.md).
 
 ## Now
 
-**The spin-down, in order.**
+**The rest of the spin-down, in order.**
 
-1. Wait for the stop: `complete_through` 600,000 and `index.stopped` on `/api/v1/status`.
-2. Export the public artifacts and publish `archive-600000`, while the app still answers ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
-3. Infra's runbook, on Ryan's go: the hold page up, the hosts to 0, DNS to the page, the dump, the restore from S3 that proves it, then the deletes: https://github.com/afomi/bitblocks/issues/55
-4. Record the measured restore times on that issue, and replace the estimates in [docs/RESTORE.md](docs/RESTORE.md) section 6.9.
+1. Infra's runbook, on Ryan's go: the dump (under way), the restore from S3 that proves it against the source's `restore_check` fingerprints, then the deletes: https://github.com/afomi/bitblocks/issues/55
+2. Record the measured restore times on that issue, and replace the estimates in [docs/RESTORE.md](docs/RESTORE.md) section 6.9.
 
-Deploys are held from the hold page's step on, as infra's runbook says.
+Deploys are held until a restore: a push to `develop` that isn't docs-only runs the deploy.
 
 Parked with the pause, ready to resume: the election dogfood ([docs/ELECTION_DOGFOOD.md](docs/ELECTION_DOGFOOD.md), epic https://github.com/afomi/bitblocks/issues/140).
-The counting rule and its vectors, `/elections`, `/elections/new`, the archive and the offline recount are built (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138), and so is the tip lane (https://github.com/afomi/bitblocks/issues/139).
-Still open: a wallet ballot in qart (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
+Still open (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138): a wallet ballot in qart (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
 
 The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the funded address, https://github.com/afomi/bitblocks/issues/58.
 
@@ -59,7 +56,7 @@ The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the 
 
 ## Next
 
-- Payments: five lines, one Stripe account ([docs/STRIPE.md](docs/STRIPE.md)) and one Stripe groundwork.
+- Payments: four lines (consulting is done), one Stripe account ([docs/STRIPE.md](docs/STRIPE.md)) and one Stripe groundwork.
   The groundwork is built once, before the first line that needs it: a Stripe client over Req, a customer per user, Checkout, the customer portal, and signature-checked webhooks idempotent on the event id.
   Built: Checkout (one payment, or a subscription), the customer portal, a customer per user (Stripe's, held on the user's plan subscription), and signature-checked webhooks idempotent on the event id through one dispatcher (`Bitblocks.Payments.Stripe`, `Bitblocks.Payments.StripeEvents`, `stripe_events`), over x402_ex's HTTP client.
   jurisdictional's `Jurisdictional.Billing` is the reference; agree with jurisdictional whether it becomes a shared library, as x402_ex did.
@@ -79,24 +76,10 @@ The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the 
   4. Cloud services: managed projections, filtered databases and dedicated instances, quoted and billed monthly: https://github.com/afomi/bitblocks/issues/113
      The quote request is built (2026-11-19, `/pricing#cloud`, `Bitblocks.CloudQuote`): the filter as the projection API takes it, a capped estimate over blocks to `complete_through`, and "Request a quote" by mail to enterprise@bitblocks.app.
      No price is set; quotes from `/admin/quotes`, subscriptions and `/account/services` come with the groundwork.
-  5. Consulting: rare, and outside the app's billing code: https://github.com/afomi/bitblocks/issues/114
-     Built (2026-11-19): a "Consulting" line on `/pricing` whose "Contact us" mails enterprise@bitblocks.app, subject "Consulting enquiry".
-     Left for Ryan: the invoicing channel, and whether that address stays the one.
   Lines 3 and 4 price from per-key use counting, which is measured now ([docs/USAGE_METERING.md](docs/USAGE_METERING.md), https://github.com/afomi/bitblocks/issues/61).
-- Paid crawler access (x402), agreed with jurisdictional on 2026-11-18:
-  - One shared library, `x402_ex` (`afomi/x402_ex`), protocol and verification only.
-    bitblocks builds v0.1, including `X402.Stripe`, and jurisdictional gives it a security review before it is tagged.
-    jurisdictional then builds MPP, as phase 2.
-  - bitblocks adopts it behind the crawler 402 from https://github.com/afomi/bitblocks/pull/109.
-    It adds `{:req, "~> 0.5"}`, and a ReplayGuard table with a unique index on the tx hash.
-  - Stripe recording goes in a shared `X402.Stripe.record/2` helper.
-    Each app keeps its own Stripe keys and webhooks.
-  - bitblocks has its own Stripe account, separate from jurisdictional's.
-    Its deposit address, one per app as x402_ex requires, lives only in the secret as `X402_PAY_TO`, never in this public repo.
-  - x402_ex v0.1.0 is released: https://github.com/afomi/x402_ex/releases/tag/v0.1.0 (Apache-2.0, CI on Elixir 1.15 and 1.19).
-    jurisdictional reviewed it and approved it for v0.1 at `74e6d07`; the release adds only open-source hygiene and a doc fix.
+- Paid crawler access (x402), through the shared `x402_ex` library (https://github.com/afomi/x402_ex); jurisdictional builds MPP as its phase 2:
+  - The deposit address, one per app, lives only in the secret as `X402_PAY_TO`, never in this public repo.
   - Ryan's steps, from the deposit address to live mode: [docs/STRIPE.md, "Turning x402 on"](docs/STRIPE.md#turning-x402-on); `Release.x402_status()` says what's missing.
-  - Since 2026-11-23 the 402 also answers everyone with no key and no session past one shared site-wide budget (`RATE_LIMIT_ANONYMOUS_SITE_PER_MINUTE`, 300), so a distributed crawl meets it too, and it is a doorway: sign in, a free key, plans, x402.
   - Live mode waits on Ryan: Stripe's crypto approval, CDP keys (`CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`) and one accepted live `/verify` (`Release.x402_cdp_verify_check(apply: true)`), a price he sets, and his go.
     x402_ex v0.1.3 signs CDP requests; bitblocks wires it as `X402_FACILITATOR=cdp`, Base mainnet only (https://github.com/afomi/bitblocks/pull/223).
     Then infra lifts the ALB Meta rule.
@@ -109,9 +92,3 @@ The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the 
 ## Deferred
 
 https://github.com/afomi/bitblocks/issues/81 · https://github.com/afomi/bitblocks/issues/84
-
-## Closed since 2026-11-07
-
-https://github.com/afomi/bitblocks/issues/18 · https://github.com/afomi/bitblocks/issues/49 · https://github.com/afomi/bitblocks/issues/57 · https://github.com/afomi/bitblocks/issues/62 · https://github.com/afomi/bitblocks/issues/86 · https://github.com/afomi/bitblocks/issues/114 · https://github.com/afomi/bitblocks/issues/56 · https://github.com/afomi/bitblocks/issues/59 · https://github.com/afomi/bitblocks/issues/70 · https://github.com/afomi/bitblocks/issues/73 · https://github.com/afomi/bitblocks/issues/74 · https://github.com/afomi/bitblocks/issues/79 · https://github.com/afomi/bitblocks/issues/87 · https://github.com/afomi/bitblocks/issues/88 · https://github.com/afomi/bitblocks/issues/89 · https://github.com/afomi/bitblocks/issues/90 · https://github.com/afomi/bitblocks/issues/91 · https://github.com/afomi/bitblocks/issues/92 · https://github.com/afomi/bitblocks/issues/93 · https://github.com/afomi/bitblocks/issues/94 · https://github.com/afomi/bitblocks/issues/96
-https://github.com/afomi/bitblocks/issues/24 · https://github.com/afomi/bitblocks/issues/32 · https://github.com/afomi/bitblocks/issues/48 · https://github.com/afomi/bitblocks/issues/51 · https://github.com/afomi/bitblocks/issues/60 · https://github.com/afomi/bitblocks/issues/63 · https://github.com/afomi/bitblocks/issues/65 · https://github.com/afomi/bitblocks/issues/66 · https://github.com/afomi/bitblocks/issues/67 · https://github.com/afomi/bitblocks/issues/69 · https://github.com/afomi/bitblocks/issues/76 · https://github.com/afomi/bitblocks/issues/77 · https://github.com/afomi/bitblocks/issues/78 · https://github.com/afomi/bitblocks/issues/80 · https://github.com/afomi/bitblocks/issues/82 · https://github.com/afomi/bitblocks/issues/85
-Earlier closes are in the issue tracker's closed list.
