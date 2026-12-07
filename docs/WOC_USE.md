@@ -5,7 +5,7 @@ Current system for the rule and the collection trace; the table lists the uses s
 
 ## The rule
 
-Ryan, 2026-11-10:
+The maintainer, 2026-11-10:
 
 > at this point, we should not fall back to whats on chain except for rawtx. we shouldn't be caching their stuff. sometimes they offer endpoints we can't accurately provide yet.
 
@@ -44,9 +44,9 @@ How it reads (landed 2026-11-19, https://github.com/afomi/bitblocks/issues/95):
 
 ## The uses still to decide
 
-"Ryan decides" is `pending` wherever the change would lose function.
+"The maintainer decides" is `pending` wherever the change would lose function.
 
-| Use | Where | What it serves | Our own answer | Exists yet | Ryan decides |
+| Use | Where | What it serves | Our own answer | Exists yet | The maintainer decides |
 | --- | --- | --- | --- | --- | --- |
 | `Woc.spent/2` | `BitblocksWeb.Api.UtxoController` (`GET /api/v1/utxo/:txid/:vout/owner`) | Spent-by when our answer is `unknown` (spends above `complete_through`), or when we don't hold the tx; VoteSmash checks ticket ownership with it | `Utxos.outpoint/2` alone: `unknown` with `indexed_through_height` until the sync reaches the tip | Yes below `complete_through`; no above it | pending |
 | `Woc.address_history/2` via `Woc.AddressHistory.above/2` | `Chain.AddressHistory` (`GET /api/v1/addresses/:address/history`) | Rows above `complete_through`, marked `source: whatsonchain`; cached in ETS for 5 minutes | Our rows through `complete_through`, `status: partial` above it | Yes below `complete_through`; no above it | pending |

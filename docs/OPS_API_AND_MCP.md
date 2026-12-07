@@ -18,7 +18,7 @@ The tip sat at 957,301 while the public chain moved to about 973,960, and we fou
 Everything we needed to see it was already in the database: `max(height)`, the newest block's `inserted_at`, and failed fetches.
 
 How we operate today:
-- Each change goes through `bin/bitblocks rpc 'Bitblocks.Release.…'`, which is run inside AWS by the infra session, with Ryan's approval.
+- Each change goes through `bin/bitblocks rpc 'Bitblocks.Release.…'`, which is run inside AWS by the infra session, with the maintainer's approval.
 - Results come back as printed text inside a handoff file.
 - Oban prunes completed jobs after 60 seconds, so cron history is gone before anyone looks.
 - The only alert we send is the reorg email (`Bitblocks.Notifications.reorg_alert/3`).
@@ -37,7 +37,7 @@ Bitblocks.Ops (structured data, tested)
 ├── bin/bitblocks rpc            operators, today's path, unchanged
 ├── /api/v1/status               public: anyone, no key
 ├── /api/v1/ops/*                operator API: admin-scoped key
-├── MCP server (operator)        Claude sessions, infra agent, Ryan
+├── MCP server (operator)        Claude sessions, infra agent, the maintainer
 ├── MCP server (chain data)     developers building on Bitblocks
 └── alerts (SES email)           push, so nobody has to ask
 ```
@@ -54,7 +54,7 @@ That record is also the audit log.
 
 ## Audience 1: operators
 
-Today that's Ryan and the infra session.
+Today that's the maintainer and the infra session.
 Tomorrow, any Claude session that touches Bitblocks.
 
 **Read tools** (safe; ship first):
@@ -81,7 +81,7 @@ Tomorrow, any Claude session that touches Bitblocks.
 
 Rules for write tools:
 - A dry run is the default: the tool says what it would enqueue, and a second call with `confirm: true` does it.
-- Writes are rate-limited, and anything that touches more than a set number of blocks needs Ryan's approval.
+- Writes are rate-limited, and anything that touches more than a set number of blocks needs the maintainer's approval.
 - Every write is recorded as a command.
 - No raw RPC passthrough and no SQL.
   The node's credentials and the database stay behind named operations.
@@ -267,7 +267,7 @@ Start there.
 
 ---
 
-## Open questions for Ryan
+## Open questions for the maintainer
 
 - The operator MCP server runs inside the Phoenix app today, because that took about a hundred lines and no new surface beyond the `ops_read` routes.
   A local process calling `/api/v1/ops/*` would keep MCP off the internet; say if you prefer that.

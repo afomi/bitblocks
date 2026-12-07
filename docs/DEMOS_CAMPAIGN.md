@@ -1,7 +1,7 @@
 # Start campaign: building on Bitcoin
 
-Status: published 2026-11-06, at Ryan's call, with his review to follow on production (#59).
-Ryan's direction: think of this as `/start`, onboarding from a user's standpoint, with developer docs as a first-class part and our own guidance alongside.
+Status: published 2026-11-06, at the maintainer's call, with their review to follow on production (#59).
+The maintainer's direction: think of this as `/start`, onboarding from a user's standpoint, with developer docs as a first-class part and our own guidance alongside.
 
 
 ## Audience
@@ -76,8 +76,8 @@ A test holds every listed endpoint to the router and to the access it claims, an
 
 ## Order to ship
 
-1. Ryan reads all three pages on production as an admin, light and dark, then checks the signed-out view of step 4 once the routes flip.
-2. Ryan confirms or rewrites the Draft views in guidance.
+1. The maintainer reads all three pages on production as an admin, light and dark, then checks the signed-out view of step 4 once the routes flip.
+2. The maintainer confirms or rewrites the Draft views in guidance.
 3. Decide self-serve keys, then build them and turn step 5 on.
 4. Publish with the line at the top.
 5. Add a demo walkthrough page only if a demo proves worth its own page.
@@ -86,6 +86,6 @@ Before publishing `/start/interop`, see the last known gap in [INTEROP_KIT.md](I
 
 ## Sources for guidance
 
-All eight views stay labelled Draft until Ryan confirms them (Ryan, 2026-11-05).
+All eight views stay labelled Draft until the maintainer confirms them (decided 2026-11-05).
 
-Payments (Ryan, 2026-11-05, and [INTEROP_KIT.md](INTEROP_KIT.md)), Standards (Qart `docs/INTEROP.md`), Identity (Qart `docs/IDENTITY_INTEROP.md`, `docs/IDENTITY_AND_TRANSACTIONS.md`, and `docs/BAP.md` here), Wallets (Qart `docs/BRC100.md`, `docs/INTEROP.md`), Experiences (`DESIGN.md`, Qart `docs/positioning/POSITIONING.md`), Applications (`docs/ADOPTION_SPECTRUM.md`, Qart `docs/INTEROP.md` and `docs/IDENTITY_AND_TRANSACTIONS.md`), Resources and Things we find interesting (selected for this page).
+Payments (decided 2026-11-05, and [INTEROP_KIT.md](INTEROP_KIT.md)), Standards (Qart `docs/INTEROP.md`), Identity (Qart `docs/IDENTITY_INTEROP.md`, `docs/IDENTITY_AND_TRANSACTIONS.md`, and `docs/BAP.md` here), Wallets (Qart `docs/BRC100.md`, `docs/INTEROP.md`), Experiences (`DESIGN.md`, Qart `docs/positioning/POSITIONING.md`), Applications (`docs/ADOPTION_SPECTRUM.md`, Qart `docs/INTEROP.md` and `docs/IDENTITY_AND_TRANSACTIONS.md`), Resources and Things we find interesting (selected for this page).

@@ -77,11 +77,11 @@ The `r` parameter URL returns a `PaymentRequest` protobuf containing:
 Paymail replaces raw addresses with human-readable handles:
 
 ```
-payto:ryan@ryanwold.net?amount=0.001&purpose=coffee
+payto:alice@example.com?amount=0.001&purpose=coffee
 ```
 
-The wallet resolves `ryan@ryanwold.net` via:
-1. `GET https://ryanwold.net/.well-known/bsvalias`
+The wallet resolves `alice@example.com` via:
+1. `GET https://example.com/.well-known/bsvalias`
 2. Discover capability URLs
 3. `POST` to payment destination endpoint
 4. Receive fresh address for payment
@@ -303,7 +303,7 @@ Traditional Bitcoin payments have friction:
 
 | Problem | Paymail Solution |
 |---------|------------------|
-| Ugly addresses | Human-readable: `ryan@wallet.com` |
+| Ugly addresses | Human-readable: `alice@wallet.example` |
 | Address reuse | Fresh address generated per payment |
 | No confirmation | Direct P2P delivery of transaction |
 | No metadata | Sender/receiver names, purpose field |
@@ -370,7 +370,7 @@ Run your own Paymail server on your domain.
 
 #### Prerequisites
 
-1. **Domain name** - e.g., `ryanwold.net`
+1. **Domain name** - e.g., `example.com`
 2. **HTTPS hosting** - SSL certificate required
 3. **BSV wallet/keys** - To generate addresses
 4. **Web server** - Nginx, Caddy, or cloud function
@@ -407,7 +407,7 @@ docker pull tonicpow/go-paymail
 ```yaml
 server:
   port: 3000
-  domain: ryanwold.net
+  domain: example.com
 
 capabilities:
   pki: true
@@ -442,10 +442,10 @@ database:
 ```nginx
 server {
     listen 443 ssl;
-    server_name ryanwold.net;
+    server_name example.com;
 
-    ssl_certificate /etc/letsencrypt/live/ryanwold.net/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/ryanwold.net/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
 
     location /.well-known/bsvalias {
         proxy_pass http://localhost:3000/.well-known/bsvalias;
@@ -484,7 +484,7 @@ defmodule BitblocksWeb.PaymailController do
   use BitblocksWeb, :controller
   alias Bitblocks.PaymailService
 
-  @domain "ryanwold.net"
+  @domain "example.com"
 
   def capabilities(conn, _params) do
     json(conn, %{
@@ -676,12 +676,12 @@ Paymail is built on these components:
 Add a SRV record (optional but recommended):
 
 ```
-_bsvalias._tcp.ryanwold.net. 3600 IN SRV 10 10 443 paymail.ryanwold.net.
+_bsvalias._tcp.example.com. 3600 IN SRV 10 10 443 paymail.example.com.
 ```
 
 Or rely on the well-known URL fallback (simpler):
 ```
-https://ryanwold.net/.well-known/bsvalias
+https://example.com/.well-known/bsvalias
 ```
 
 #### Step 2: Capability Document
@@ -692,12 +692,12 @@ Create `/.well-known/bsvalias` that returns JSON:
 {
   "bsvalias": "1.0",
   "capabilities": {
-    "pki": "https://ryanwold.net/api/v1/bsvalias/id/{alias}@{domain.tld}",
-    "paymentDestination": "https://ryanwold.net/api/v1/bsvalias/address/{alias}@{domain.tld}",
-    "senderValidation": "https://ryanwold.net/api/v1/bsvalias/sender-validation/{alias}@{domain.tld}",
-    "verifyPublicKeyOwner": "https://ryanwold.net/api/v1/bsvalias/verifypubkey/{alias}@{domain.tld}/{pubkey}",
-    "receive-transaction": "https://ryanwold.net/api/v1/bsvalias/receive-transaction/{alias}@{domain.tld}",
-    "p2p-payment-destination": "https://ryanwold.net/api/v1/bsvalias/p2p-payment-destination/{alias}@{domain.tld}"
+    "pki": "https://example.com/api/v1/bsvalias/id/{alias}@{domain.tld}",
+    "paymentDestination": "https://example.com/api/v1/bsvalias/address/{alias}@{domain.tld}",
+    "senderValidation": "https://example.com/api/v1/bsvalias/sender-validation/{alias}@{domain.tld}",
+    "verifyPublicKeyOwner": "https://example.com/api/v1/bsvalias/verifypubkey/{alias}@{domain.tld}/{pubkey}",
+    "receive-transaction": "https://example.com/api/v1/bsvalias/receive-transaction/{alias}@{domain.tld}",
+    "p2p-payment-destination": "https://example.com/api/v1/bsvalias/p2p-payment-destination/{alias}@{domain.tld}"
   }
 }
 ```
@@ -708,20 +708,20 @@ Create `/.well-known/bsvalias` that returns JSON:
 
 ##### 3a. PKI (Public Key Infrastructure)
 ```
-GET /api/v1/bsvalias/id/ryan@ryanwold.net
+GET /api/v1/bsvalias/id/alice@example.com
 ```
 Returns:
 ```json
 {
   "bsvalias": "1.0",
-  "handle": "ryan@ryanwold.net",
+  "handle": "alice@example.com",
   "pubkey": "02c1a2b3..."
 }
 ```
 
 ##### 3b. Payment Destination
 ```
-POST /api/v1/bsvalias/address/ryan@ryanwold.net
+POST /api/v1/bsvalias/address/alice@example.com
 Content-Type: application/json
 
 {
@@ -742,7 +742,7 @@ The `output` is a locking script (usually P2PKH) for a fresh address.
 
 ##### 3c. P2P Receive Transaction (Optional but Recommended)
 ```
-POST /api/v1/bsvalias/receive-transaction/ryan@ryanwold.net
+POST /api/v1/bsvalias/receive-transaction/alice@example.com
 Content-Type: application/json
 
 {
@@ -984,12 +984,12 @@ paymail.yourdomain.com. CNAME serviceprovider.com.
 
 ### Resolution Flow
 
-When someone sends to `ryan@ryanwold.net`:
+When someone sends to `alice@example.com`:
 
 ```
 ┌──────────────┐     ┌─────────────┐     ┌─────────────────┐
 │   Sender     │     │    DNS      │     │  Paymail Server │
-│   Wallet     │     │             │     │  ryanwold.net   │
+│   Wallet     │     │             │     │  example.com    │
 └──────┬───────┘     └──────┬──────┘     └────────┬────────┘
        │                    │                     │
        │ 1. SRV lookup      │                     │
@@ -1007,7 +1007,7 @@ When someone sends to `ryan@ryanwold.net`:
        │ 4. Capabilities JSON                     │
        │<─────────────────────────────────────────│
        │                    │                     │
-       │ 5. POST /address/ryan@ryanwold.net      │
+       │ 5. POST /address/alice@example.com      │
        │    {senderName, amount, purpose}        │
        │─────────────────────────────────────────>│
        │                    │                     │
@@ -1077,7 +1077,7 @@ const { PaymailClient } = require('@moneybutton/paymail-client')
 const client = new PaymailClient()
 
 // Resolve paymail to address
-const output = await client.getOutputFor('ryan@ryanwold.net', {
+const output = await client.getOutputFor('alice@example.com', {
   senderHandle: 'alice@handcash.io',
   amount: 10000,
   purpose: 'Coffee'

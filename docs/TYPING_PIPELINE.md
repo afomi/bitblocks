@@ -56,7 +56,7 @@ Write tools come after, behind `ops_write`, dry-run by default and recorded as c
    Cheap to keep, because blocks complete in order.
 4. **Candidate types.** The signal is an unmatched shape that starts recurring.
    A `type_candidates` tool lists them by count and growth, each with decoded sample scripts, first seen, the protocols it appears with, and example txids.
-5. **Review in batches.** A session reviews the top candidates and drafts definitions with test vectors (`propose_type`); Ryan approves; the type gets a slug and a page, past rows are re-stamped, and new blocks are typed from then on.
+5. **Review in batches.** A session reviews the top candidates and drafts definitions with test vectors (`propose_type`); the maintainer approves; the type gets a slug and a page, past rows are re-stamped, and new blocks are typed from then on.
    The definition history records when each type was named, beside when it first appeared on chain.
 
 Built so far (#51): `Bitblocks.TxTypes.Counts` carries each type's first height, date and txid and its txs per 10,000 blocks, on `/types/:id` and `/api/v1/types`, always over the range verified complete and typed.
@@ -64,7 +64,7 @@ Built so far (#51): `Bitblocks.TxTypes.Counts` carries each type's first height,
 `mix tx_types.propose <id> --txid <txid> --template-hash <hash>` (`Bitblocks.TxTypes.Proposal`) is `propose_type`: it drafts the type from a candidate's real output into `types.json`, matched by template hash, and the output into `priv/data/tx_types/chain_vectors.json`, with the txid and vout it came from.
 A dry run prints the draft; `--apply` writes it.
 Prose left out reads `TODO: …`, and the suite fails until a person writes it.
-Approval is merging the pull request (Ryan, decided on #51); then the classifier's version goes up and the tx_types backfill re-stamps past rows.
+Approval is merging the pull request (decided on #51); then the classifier's version goes up and the tx_types backfill re-stamps past rows.
 The research export is `GET /api/v1/types/export` (JSON) and `GET /api/v1/types/export.csv` (`Bitblocks.TxTypes.Export`): txs per type per 10,000-block bucket, each type's first height, date and txid, over the range verified complete and typed.
 It names that range, the release, the sha256 of `types.json`, the `tx_types` and `type_counts` versions and the latest `tx_types` backfill runs, and `rows_sha256` is the sha256 of the CSV body.
 It is served here rather than through the data-pack exporter, which reads blocks from a node: the counts are derived data only this index holds.

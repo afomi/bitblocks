@@ -202,7 +202,7 @@ All in the bitblocks secret (`config/runtime.exs`), and off unless set:
 | `X402_ENABLED` | `false` | `true` offers payment on the 402; it takes effect only with `X402_PAY_TO` set |
 | `X402_PAY_TO` | none | the deposit address every offer pays |
 | `X402_NETWORK` | `eip155:84532` | Base Sepolia; `eip155:8453` is Base mainnet |
-| `X402_PRICE_ATOMIC` | set by Ryan | the price of one request, in USDC atomic units; `x402_status()` shows it |
+| `X402_PRICE_ATOMIC` | set by the maintainer | the price of one request, in USDC atomic units; `x402_status()` shows it |
 | `X402_FACILITATOR` | `x402org` | `x402org`, the public test facilitator, for Base Sepolia; `cdp`, Coinbase Developer Platform, for Base mainnet only (needs `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`); anything else keeps payments off |
 | `X402_PAID_PER_IP_PER_MINUTE` | `30` | paid attempts a minute from one IP, each a facilitator call |
 | `X402_PAID_SITE_PER_MINUTE` | `600` | paid attempts a minute site-wide, from every caller together |

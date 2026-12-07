@@ -1,7 +1,7 @@
 # Archive and restore
 
 The runbook for archiving bitblocks to S3 and bringing it back, and for rehearsing that restore before anything is stopped.
-Written 2026-11-17 for https://github.com/afomi/bitblocks/issues/55; the infra session runs it, with Ryan's go for each infra step.
+Written 2026-11-17 for https://github.com/afomi/bitblocks/issues/55; the infra session runs it, with the maintainer's go for each infra step.
 An archive that has never been restored isn't a backup yet, so the rehearsal comes first, while the database is small.
 Related: [STORAGE_PLAN.md](STORAGE_PLAN.md) (the measured sizes), [TX_STORAGE.md](TX_STORAGE.md) (the block objects), [SYNCING.md](SYNCING.md) (`complete_through`).
 
@@ -225,11 +225,11 @@ Delete any manual snapshot taken only for the rehearsal, and list the snapshots 
 
 ## 3. The final archive (Infra)
 
-For the spin-down after block 600,000, infra's own runbook supersedes this section: the hold is a verified dump only (Ryan, 2026-12-03), taken from the quiet source with the hosts at 0, written to S3 in `GLACIER_IR` from the start, with no snapshot kept.
+For the spin-down after block 600,000, infra's own runbook supersedes this section: the hold is a verified dump only (decided 2026-12-03), taken from the quiet source with the hosts at 0, written to S3 in `GLACIER_IR` from the start, with no snapshot kept.
 Section 6 restores it.
 This section stays as the path that keeps a snapshot.
 
-When Ryan calls it, with the sync stopped (`index.stopped` or `paused` on `/api/v1/status`):
+When the maintainer calls it, with the sync stopped (`index.stopped` or `paused` on `/api/v1/status`):
 
 1. Quiet the source as in 2.0, and leave it quiet to the end of step 3.
 2. Take a manual snapshot, `bitblocks-db-final-<yyyymmdd>`, wait for `available`, and read its status back.
@@ -275,7 +275,7 @@ When Ryan calls it, with the sync stopped (`index.stopped` or `paused` on `/api/
    Only this proves the archive restores, which is what https://github.com/afomi/bitblocks/issues/55 closes on.
 6. Record it on the issue as in section 2.5, then tear down both scratch instances (section 2.6) and the scratch EC2 instance and its volume.
 7. Keep: the dump (S3, then Glacier Deep Archive after step 5 passes), the tx store bucket, the secret `bitblocks/prod`, and the image in ECR.
-   Keep the final snapshot until step 5 passes, then delete it or keep it a month, by Ryan's call: it is the costly part (section 5).
+   Keep the final snapshot until step 5 passes, then delete it or keep it a month, by the maintainer's call: it is the costly part (section 5).
 8. Only then stop the paid resources: the app instances and load balancer, and `bitblocks-db` with `--final-db-snapshot-identifier` (a snapshot is billed only while kept).
 
 ## 4. Bringing it back
@@ -335,7 +335,7 @@ The rehearsal costs a few dollars; the time that matters is the day of infra's a
 ## 6. Restore from the archive dump (the spin-down hold)
 
 How anyone with AWS access brings Bitblocks back from the dump that the spin-down left, with no snapshot to start from.
-Every step is **Infra**, and each one that creates or changes a resource waits for Ryan's go, because it starts billing.
+Every step is **Infra**, and each one that creates or changes a resource waits for the maintainer's go, because it starts billing.
 Infra's runbook holds the account's own names (the bucket, the subnet group, the security groups); this public page says "the private archive bucket" and the like.
 
 ### 6.1 Before you start

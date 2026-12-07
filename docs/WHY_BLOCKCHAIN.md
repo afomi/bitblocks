@@ -1,7 +1,7 @@
 # Why Blockchain — and What Must Be True for It to Matter
 
 *A thinking doc, drafted 2026-07-31.*
-*First person throughout; this is a draft of Ryan's position, written to be argued with and edited.*
+*First person throughout; this is a draft of the maintainer's position, written to be argued with and edited.*
 *It does not advance the bitblocks codebase; it examines why any of this work is worth doing.*
 
 ## The question

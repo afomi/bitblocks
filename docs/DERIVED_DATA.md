@@ -193,7 +193,7 @@ When one of them changes its output, it gains a stamp column and a backfill in t
 2. Deploy.
    New rows are stamped with the new version as they come in, and every older row is now below it.
 3. Dry run over the completed range, `0..complete_through` (`Release.sync_status()` prints it), and read the counts.
-4. Ryan approves prod data changes: send him the dry-run output.
+4. The maintainer approves prod data changes: send them the dry-run output.
 5. Apply in ascending height ranges.
    Ascending matters for the tallies: a range's previous outputs must be stored before it.
 6. Verify: the dry run over the whole range reports 0 rows below the version.

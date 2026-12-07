@@ -43,7 +43,7 @@ No row means no projection depends on these indexes.
 
 ### The drop
 
-Ryan decides, and infra runs it by hand on prod, under a push freeze.
+The maintainer decides, and infra runs it by hand on prod, under a push freeze.
 Run each statement on its own: `DROP INDEX CONCURRENTLY` can't run inside a transaction block.
 `IF EXISTS` makes each safe to run again, and lets a later migration use the same names.
 

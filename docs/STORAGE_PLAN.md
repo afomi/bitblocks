@@ -1,7 +1,7 @@
 # Storage plan for bitblocks-db
 
-Status: final draft for Ryan's approval, 2026-11-17, tracked in https://github.com/afomi/bitblocks/issues/96.
-Ryan's decisions: pending (recorded here once made, one line per item in [Decisions for Ryan](#decisions-for-ryan)).
+Status: final draft for the maintainer's approval, 2026-11-17, tracked in https://github.com/afomi/bitblocks/issues/96.
+The maintainer's decisions: pending (recorded here once made, one line per item in [Decisions for the maintainer](#decisions-for-the-maintainer)).
 It answers infra's request of 2026-11-11 on prod's measurements of 2026-11-13 and 2026-11-15.
 
 Every figure names its source.
@@ -18,7 +18,7 @@ Related: [TX_STORAGE.md](TX_STORAGE.md) (the tx store and its order of work), [D
 - At full tip, a row for every tx in today's shape is about **30 to 73 TB** (derived, section 2), $3,400 to $8,400 a month in gp3, and the top of that range is past RDS's 64 TiB limit.
   Even with the raw bytes, the JSON and the duplicate indexes gone, a row for every tx is about 17 TB.
 - bitblocks-db was **about 563 GB used on 2026-11-17** (infra, about 22:59 UTC, restated in [this comment](https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801)); `complete_through` was 378,842 at 2026-11-18 00:35 UTC ([/api/v1/status](https://bitblocks.app/api/v1/status)).
-- The sync stops at **600,000** since 2026-11-19 (Ryan), raised from 400,000 with the database's storage max at 2 TB (`config/prod.exs`, `:sync_stop_at_height`); headers keep reaching the tip.
+- The sync stops at **600,000** since 2026-11-19, raised from 400,000 with the database's storage max at 2 TB (`config/prod.exs`, `:sync_stop_at_height`); headers keep reaching the tip.
   Estimated from header tx counts at 5.3 KB per stored tx: blocks 400,000 to about 478,000 average about 2,000 txs, then the chain thins until about 600,000, so 600,000 lands near 1.55 to 1.6 TB.
   At the growth since 2026-11-12, 400,000 lands at about 660 to 685 GB (derived, section 4), so infra's 650 GB alarm comes first, near 394,000 to 397,000.
 - **Recommendation:** stop at 400,000 or 650 GB used, whichever comes first, as the draft said: infra sets `SYNC_STOP_AT_HEIGHT` near 394,000 at runtime, with the pause on /syncing as the backstop when the alarm fires.
@@ -81,7 +81,7 @@ Q4, corrected to fall back to `octet_length(raw) / 2` where `size_bytes` is null
 - About 563 GB used on 2026-11-17: infra reported "bitblocks-db: about 563 GB used" in its message on backfill chain 22's completion, about 22:59 UTC, relayed to the lead session; it isn't in an inbox note ([restated here](https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801)).
   Whether it is RDS used storage (like the 393 and 451 GB) or `pg_database_size` (like the 370 GB) is unconfirmed.
   The day between includes the tx_types apply (chain 18), which changed about 6.2M rows with non-HOT updates and left about 30 GB of dead versions until autovacuum reuses them (infra's estimate, 2026-11-15-q3), and the script_analysis backfill, whose non-HOT updates left dead versions too (not measured).
-- Five indexes dropped by hand on prod on 2026-11-17 with Ryan's go, `DROP INDEX CONCURRENTLY`, about **6.7 GB freed**, `transactions` from 21 indexes to 16 (https://github.com/afomi/bitblocks/issues/92):
+- Five indexes dropped by hand on prod on 2026-11-17 with the maintainer's go, `DROP INDEX CONCURRENTLY`, about **6.7 GB freed**, `transactions` from 21 indexes to 16 (https://github.com/afomi/bitblocks/issues/92):
 
   | Index | Size | Scans |
   |---|---|---|
@@ -193,7 +193,7 @@ To leave the raw columns out: `pg_dump --exclude-table-data=transactions` for ev
 The raw bytes are in the S3 block objects; keep that bucket (or move it to Glacier) alongside the dump, once every completed block has its object.
 So the stop height and the spin-down agree: the database stays near 650 GB, and the last copy is under about 210 GB either way.
 
-## Decisions for Ryan
+## Decisions for the maintainer
 
 Each item, with its measured or derived cost; the status line records each answer.
 
@@ -220,7 +220,7 @@ Each item, with its measured or derived cost; the status line records each answe
 
 ## SQL behind the numbers
 
-Read-only, run by infra on prod through `app-db-query.sh` with Ryan's OK: Q1, Q2, Q4 (first form), Q5 and Q6 on 2026-11-13, Q3 and the corrected Q4 on 2026-11-15.
+Read-only, run by infra on prod through `app-db-query.sh` with the maintainer's OK: Q1, Q2, Q4 (first form), Q5 and Q6 on 2026-11-13, Q3 and the corrected Q4 on 2026-11-15.
 Q3 and Q4 read a 0.05% sample (`TABLESAMPLE SYSTEM`), so they finish in seconds to minutes.
 
 ```sql

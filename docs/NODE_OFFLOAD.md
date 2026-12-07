@@ -151,7 +151,7 @@ Each slice is one pull request with its test, and can stop after any of them.
    ```
    Run it on a quiet hour through infra, with a `statement_timeout`, over a sample near the front of the sync.
    Decides whether slice 4 is worth building.
-1. **Resize to db.m7g.xlarge** (infra, Ryan's go; no code).
+1. **Resize to db.m7g.xlarge** (infra, the maintainer's go; no code).
    Test: CloudWatch read+write IOPS stays under 6,000 baseline and burst balance stops draining for a week; blocks a day from `blocks.tx_sync_completed_at` before and after.
 2. **Optimistic already-stored check.**
    `TxIngest.insert/2` treats a nil id after `ON CONFLICT DO NOTHING` as `:already_stored` and rolls back before the tx steps; `FetchTransactionsWorker` probes once per block and skips `existing_txids/2` when the block has no rows.
@@ -162,7 +162,7 @@ Each slice is one pull request with its test, and can stop after any of them.
    `SatsIn.run_chunk/2` takes a job-scoped map of output values beside the chunk's own, and the worker adds each stored chunk's outputs to it, bounded.
    Tests: a block whose second chunk spends its first chunk sends no lookup query for those inputs; a run's second block spends its first block's outputs with none either; values match `lookup/1` exactly on a fixture block; past the bound, it falls back to the query.
 
-## What Ryan needs to do on the node
+## What the maintainer needs to do on the node
 
 Nothing is required for slices 0–2 and 4: they don't touch the node.
 

@@ -185,7 +185,7 @@ Built by `Bitblocks.Chain.Beef`, on the same proofs as Part 2, so the same statu
 - `parents_missing` names any parent left out (not stored, no proof available, or past the 25), and `complete` is false when there are any.
 - The bytes are parsed back before they are sent: each transaction must hash to its txid, and each BUMP must climb to the root in the stored header.
 - That read-back is held to the BEEF's own size, not the 16 MB the reader allows for BEEF from anyone.
-- What we serve is capped at that same 16 MB (`Beef.max_bytes/0`, `:beef_serve_max_bytes`; Ryan, 2026-11-13): we don't hand out a BEEF our own verifier would refuse.
+- What we serve is capped at that same 16 MB (`Beef.max_bytes/0`, `:beef_serve_max_bytes`; decided 2026-11-13): we don't hand out a BEEF our own verifier would refuse.
   A tx over it is a 413 with `reason: too_large`, `max_bytes`, and `raw_url` and `proof_url`, the tx's bytes and its merkle proof, which carry the same evidence without hex in JSON.
   Parents that would push a BEEF over the cap are left out and listed in `parents_missing`, as an unproven parent is.
 

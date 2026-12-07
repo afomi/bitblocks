@@ -265,7 +265,7 @@ It does not exist today (protocol registration is still a migration).
 
 ### Every definition is a filter, run on every transaction
 
-Ryan's framing: Bitblocks should apply **N filters to every transaction**.
+The maintainer's framing: Bitblocks should apply **N filters to every transaction**.
 Bitcom address-prefix match is one pattern among them.
 Matches are **independent tags**.
 A transaction can be `MAP` + `qart` + `qart.listing` + a script template hash at once.

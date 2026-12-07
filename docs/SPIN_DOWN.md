@@ -1,7 +1,7 @@
 # Spin-down placeholder
 
 What bitblocks.app shows while the app is spun down after block 600,000, what we export first so it can still be checked, and how to switch back.
-Status: the page is final (Ryan, 2026-12-03); nothing here is live yet.
+Status: live since 2026-12-06: bitblocks.app serves the page, and the artifacts are released at https://github.com/afomi/bitblocks/releases/tag/archive-600000.
 Infra runs the spin-down from its own runbook; the hold is a verified database dump in S3, restored by [RESTORE.md](RESTORE.md) section 6.
 Related: [STORAGE_PLAN.md](STORAGE_PLAN.md) and [NODE_OFFLOAD.md](NODE_OFFLOAD.md) (the figures the page cites).
 
@@ -32,7 +32,7 @@ scripts/export_public_artifacts.sh "$OUT"
 
 An interrupted run can start again with the same directory: the header pages already fetched are kept in `$OUT/.work`, and removed on success.
 
-**Publish it** as the release `archive-600000`, with every file as an asset (Ryan or the coordinating session, not a background agent):
+**Publish it** as the release `archive-600000`, with every file as an asset (the maintainer or the coordinating session, not a background agent):
 
 ```bash
 gh release create archive-600000 "$OUT"/* --repo afomi/bitblocks --target develop \
@@ -55,16 +55,16 @@ The live app does not serve it: `hold` is not in `BitblocksWeb.static_paths/0`, 
 
 ## Placeholders to fill
 
-The page's figures, as Ryan chose them on 2026-12-03 from infra's spin-down numbers (Cost Explorer for November, the AWS Pricing API, live resource sizes):
+The page's figures, as the maintainer chose them on 2026-12-03 from infra's spin-down numbers (Cost Explorer for November, the AWS Pricing API, live resource sizes):
 
 | Figure | On the page | Source |
 | --- | --- | --- |
 | A month of running: database, hosts and storage | about $450–500 | infra, November actuals and today's sizes |
 | A month of our BSV node | about $1,000 | the sponsorship config's full-node line |
-| A month spun down: the archive only | about $5 | a verified database dump in S3 Glacier (the hold Ryan chose: option C) |
+| A month spun down: the archive only | about $5 | a verified database dump in S3 Glacier (the hold the maintainer chose: option C) |
 | The node's whole chain on disk | about 13 TB | 12.95 TB of block files on 2026-11-05 ([TX_STORAGE.md](TX_STORAGE.md)); refresh with `du -sh` on the node |
 | The database through 600,000 | about 1.4 TiB | infra's projection from the last 72 hours of growth |
-| Two months of runway, the ask | $3,000 | cloud plus node, Ryan's figure |
+| Two months of runway, the ask | $3,000 | cloud plus node, the maintainer's figure |
 | Donation address | the address `/api/v1/support` serves as `bsv_address` | [DONATION_ADDRESS.md](DONATION_ADDRESS.md) |
 
 The hold is option C: the database is dumped (verified) to S3 and the instance deleted, so a restore rebuilds every index and takes about a day.

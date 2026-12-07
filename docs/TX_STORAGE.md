@@ -1,7 +1,7 @@
 # Transaction storage: every tx in the CDN, metadata in Postgres
 
 Status: steps 1 and 2 built (2026-11-07), behind config; steps 3 to 6 proposed.
-Decided by Ryan: every tx is in the CDN; every tx has its metadata in the database; very large raw bodies stay out of the database.
+Decided: every tx is in the CDN; every tx has its metadata in the database; very large raw bodies stay out of the database.
 The rest is the plan below; the open choices are marked.
 What is built, and what infra still has to do, is in [Built](#built-steps-1-and-2).
 
@@ -31,7 +31,7 @@ Hex doubles the bytes; the decoded JSON repeats the scripts the raw bytes alread
 The sync already fetches each block of up to 32 MB as one verified raw block (`Chain.RawBlock`).
 That file is written to S3 as it is, one object per block: `blocks/<height>-<hash>.bin`, immutable.
 Each tx row records where its bytes sit: `raw_offset` and `raw_length` within its block's object.
-A tx in a block over 32 MB is handled as it comes (Ryan, 2026-11-05): the sync stores it in its row through the per-tx path, and it stays there until its bytes are in the store.
+A tx in a block over 32 MB is handled as it comes (decided 2026-11-05): the sync stores it in its row through the per-tx path, and it stays there until its bytes are in the store.
 Nothing is built ahead of those blocks; chunk objects remain an option if they turn out to need one.
 One upload per block costs about $5 for every million blocks; one upload per tx would cost about $5,000 for every billion txs.
 
@@ -47,7 +47,7 @@ Inputs keep the outpoint they spend (`input_txids`, plus `spend_index`); outputs
 Not kept: the scriptSig and script hex and asm inside `inputs` and `outputs`, which are parsed from the raw bytes when a page needs them (`Chain.RawTx`).
 
 **4. Raw bytes in Postgres only when small.**
-`raw` stays in the row for txs up to 1 MB, `Transaction.raw_in_db_max_bytes/0` (Ryan, 2026-11-05).
+`raw` stays in the row for txs up to 1 MB, `Transaction.raw_in_db_max_bytes/0` (decided 2026-11-05).
 Above that the row keeps its metadata and an empty `raw`, and every reader gets the bytes through `TxStore.raw/1`, which already falls back from the database to the store.
 Why 1 MB for now: a 5% sample of blocks 900,000 and up (197,573 rows) has p99 at 4.3 KB and p99.9 at 370 KB, and 0.02% of rows over 1 MB hold 36% of raw bytes, against 0.19% and 77% at 100 KB.
 The sample covers only what was stored at those heights, so check the number again when the sync gets there.

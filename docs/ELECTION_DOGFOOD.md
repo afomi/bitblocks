@@ -25,7 +25,7 @@ Writing a tx is qart's job (the wallet), so a ballot is composed and signed ther
 Every record is a MAP `SET` signed with AIP, the same shapes `Bitblocks.Aip` already checks and the pipeline already indexes.
 The AIP signature must cover every MAP field of the record, as `docs/BAP.md` already requires for BAP: an AIP that signs chosen field indexes and leaves a MAP field out counts for nothing.
 
-`app` is `pba-election` for now, pending Ryan's choice of one app name for the format.
+`app` is `pba-election` for now, pending the maintainer's choice of one app name for the format.
 It is one line to change: `config :bitblocks, :election_app` in `config/config.exs`, which `Bitblocks.Elections.Records.app/0` reads.
 The aim is one `app` for the format, with the tenant told apart by the administrator's key and the election's outpoint, so one projection filter finds every election.
 
@@ -162,7 +162,7 @@ The file is v0, a draft, until the first election record is published on chain: 
 Then a v1 file freezes the inputs: within v1 a vector's id, input and expected outcome stay as they are, except to correct a mistake; new vectors raise the minor version; and a change to the rule gets a new file.
 
 The licence is given as an SPDX id with its URL, as the other vector files give theirs: `MIT`, as the repository.
-MIT or CC0 for the vectors is pending Ryan.
+MIT or CC0 for the vectors is pending the maintainer.
 
 ## Reading the records
 

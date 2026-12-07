@@ -10,7 +10,7 @@ A Bitblock indexes only the transactions that match a filter.
 ```
 Bitblocks (full chain)
   ├── Bitblock: "VisibleDAO"     — all txs with MAP app=visibledao
-  ├── Bitblock: "Ryan's wallet"  — all txs touching address 1ABC...
+  ├── Bitblock: "My wallet"  — all txs touching address 1ABC...
   ├── Bitblock: "Qart listings"  — all txs with MAP app=qart type=listing
   ├── Bitblock: "County records" — all txs from address 1GOV... with protocol=attest
   └── ... millions more

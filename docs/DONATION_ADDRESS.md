@@ -4,7 +4,7 @@ How bitblocks gets its own BSV donation address, and the rules for spending from
 It belongs with issue #26 (sponsorship) and the visibledao.com/bitblocks page.
 
 This page covers bitblocks' operating costs only (#26).
-Supporting Ryan personally through Civic Studio or Open Collective is a separate stream (#27), and the two never share a page or a ledger.
+Supporting the maintainer personally through Civic Studio or Open Collective is a separate stream (#27), and the two never share a page or a ledger.
 
 ## Fundraising: next steps
 

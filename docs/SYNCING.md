@@ -291,7 +291,7 @@ A trail records txids, not which output an item left in, so a re-trace starts fr
 Until it finishes, the item reads as unsettled: no owner, `spent` null, `member` unknown for outpoints it doesn't match.
 
 Metanet, Bitcom and BAP rows are not rewound.
-Most protocol state on the chain is bespoke, so each protocol's rewind is its own piece of work, not one pass over every derived table (Ryan, 2026-10-31).
+Most protocol state on the chain is bespoke, so each protocol's rewind is its own piece of work, not one pass over every derived table (decided 2026-10-31).
 
 ### By hand
 

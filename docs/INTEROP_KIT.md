@@ -224,7 +224,7 @@ It is never logged or shown.
 `bin/bitblocks rpc 'Bitblocks.Release.status()'` says `Statement signing: configured: true` or `false`, and a value that isn't a key reads `false` with a reason, logs one error without the value, and leaves statements unsigned.
 
 In prod it lives in the bitblocks app secret with the other keys.
-Ryan sets it from his checkout of the infra repo, at a hidden prompt, and the next deploy writes it to each node:
+The maintainer sets it from their checkout of the infra repo, at a hidden prompt, and the next deploy writes it to each node:
 
 ```bash
 aws-vault exec default -- ./scripts/app-secret-set.sh bitblocks STATEMENT_SIGNING_KEY
@@ -347,7 +347,7 @@ The register lives in the civic-studio-org repository, which isn't public yet, s
 - BRC-95 doesn't say which byte order the subject txid takes, so the vectors follow the SDK's internal order, which BRC-237 section 2.1 also states.
 - A BRC-237 statement here is distance only: no script, amount or lock time is checked, so it never validates a transaction or refuses one for failing a check.
 - BRC-237 reads BRC-95 as permitting ancestors beyond a BUMP, while `Beef.Reader` refuses them, and neither has a vector settling it; the statement maker refuses them `MALFORMED`, as it does a VarInt not in its shortest form and a tx with no BUMP ahead of its parent.
-  This is a decision, not a gap to close: Bitblocks reads BEEF the stricter way (Ryan, 2026-11-08), so the verifier and the statement maker refuse the same framings, and a statement is only ever made from bytes the verifier also reads.
+  This is a decision, not a gap to close: Bitblocks reads BEEF the stricter way (decided 2026-11-08), so the verifier and the statement maker refuse the same framings, and a statement is only ever made from bytes the verifier also reads.
   A writer that follows "What a conforming sender does" above never meets the difference.
 - The acceptance record has two readers so far, and no wallet yet signs one with `createSignature`.
 - BRC-96 treats a txid-only entry as agreed between two parties, and a third-party check has no such agreement, so we answer `unknown`.
