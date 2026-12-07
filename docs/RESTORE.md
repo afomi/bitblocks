@@ -457,8 +457,23 @@ psql -c '\du'
 `pg_restore --jobs` loads the tables in parallel, then builds every index and constraint, which is most of the time.
 `--role` runs it as the app user, so the app owns what it creates; leave `--role` out when the app connects as the master user.
 
+The app user can't create extensions: on RDS that takes `rds_superuser`, so a restore under `--role` stops at the dump's `CREATE EXTENSION` (found in the 2026-12-06 rehearsal).
+Create them first as the master user, at the version the source ran, then restore from a table of contents without the extension entries:
+
+```bash
+psql -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public VERSION '1.10'"
+pg_restore --list /dump/from-s3 | grep -vE ' (EXTENSION|COMMENT - EXTENSION) ' > /dump/restore.list
+grep -cE ' (EXTENSION|COMMENT - EXTENSION) ' <(pg_restore --list /dump/from-s3)   # the entries left out: one EXTENSION and one COMMENT per extension
+```
+
+Check `pg_restore --list /dump/from-s3 | grep EXTENSION` for any extension besides `pg_stat_statements`, and create each the same way.
+
+If a run fails partway, drop what it created before trying again: anything it made already exists and stops the next run under `--exit-on-error`.
+Check that a leftover schema is empty before dropping it (`select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '<schema>'`, and the same over `pg_proc`), or start over from an empty database.
+
 ```bash
 time pg_restore --jobs=4 --no-owner --no-privileges --exit-on-error \
+  --use-list=/dump/restore.list \
   --role="$APP_USER" --dbname=bitblocks_prod /dump/from-s3; echo "pg_restore exit $?"
 time vacuumdb --analyze-only --jobs=4 bitblocks_prod
 psql -c "select count(*) as not_owned_by_app from pg_tables where schemaname = 'public' and tableowner <> '$APP_USER'"
