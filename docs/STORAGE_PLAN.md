@@ -1,34 +1,47 @@
 # Storage plan for bitblocks-db
 
-Status: final draft for the maintainer's approval, 2026-11-17, tracked in https://github.com/afomi/bitblocks/issues/96.
-The maintainer's decisions: pending (recorded here once made, one line per item in [Decisions for the maintainer](#decisions-for-the-maintainer)).
-It answers infra's request of 2026-11-11 on prod's measurements of 2026-11-13 and 2026-11-15.
+Status: updated 2026-12-06, at the pause at block 600,000.
+The 400,000-era decisions are settled or superseded (https://github.com/afomi/bitblocks/issues/96, closed); what is left is the shape the sync resumes in, decided before the restore ([Decisions before the sync resumes](#decisions-before-the-sync-resumes)).
+Measurements: prod's of 2026-11-13 and 2026-11-15 (the per-column shares), and infra's at the stop, 2026-12-06.
 
 Every figure names its source.
 **Measured** means read from prod, the code or public chain data; **derived** means computed from measured figures, with the arithmetic shown; **est.** means an estimate no query has checked yet.
-Infra's measurements are restated in a comment on https://github.com/afomi/bitblocks/issues/96 (https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801), and the index drop in https://github.com/afomi/bitblocks/issues/92.
+Infra's earlier measurements are restated in a comment on https://github.com/afomi/bitblocks/issues/96 (https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801), and the index drop in https://github.com/afomi/bitblocks/issues/92.
 The short names below are infra's notes, kept in the main checkout's `.claude/inbox/` and not committed: `2026-11-13-measurements` is `from-infra-2026-11-13-storage-plan-measurements.md`, and `2026-11-15-q3` is `from-infra-2026-11-15-backfills-and-q3.md`.
-Related: [TX_STORAGE.md](TX_STORAGE.md) (the tx store and its order of work), [DERIVED_DATA.md](DERIVED_DATA.md), [SYNCING.md](SYNCING.md).
+Related: [TX_STORAGE.md](TX_STORAGE.md) (the tx store and its order of work), [RESTORE.md](RESTORE.md) (section 6, the restore from the dump), [SPIN_DOWN.md](SPIN_DOWN.md), [DERIVED_DATA.md](DERIVED_DATA.md), [SYNCING.md](SYNCING.md).
 
 ## Summary
 
-- Bitblocks stores **5.3 KB per tx** (measured: 370 GB over 69,840,462 txs, 2026-11-13-measurements), about 8 times the average tx's 671 bytes (Q4, 2026-11-15-q3).
-- The tx's own bytes, held as hex `raw` and again as hex scripts in the decoded `inputs` and `outputs` JSON, are **71% of a `transactions` row** (Q3, 2026-11-15-q3), about 2.5 KB of the 5.3 KB (derived, section 1).
-  The other 2.8 KB a tx is metadata, indexes and `spend_index`, and it stays even when the raw bytes leave.
+- The sync stopped at **600,000** on 2026-12-06, complete through it: **295,428,250 txs** (measured: `sum(num_tx)` over heights 0 to 600,000 in the release `archive-600000`'s `headers_0_600000.json`).
+- The database was **1,416 GB** at the stop (`bitblocks_prod`, infra, 2026-12-06): table data 1,128 GB (`transactions` 1,000 GB, `spend_index` 127 GB, everything else about 1 GB) and indexes 288 GB.
+  That is **4.8 KB per stored tx** (1,416 GB over 295.4M, derived), against 5.3 KB on 2026-11-13; three unused GIN indexes were dropped between ([INDEXES.md](INDEXES.md)).
+  It fit under the 2 TB storage max, as projected.
+- The tx's own bytes, held as hex `raw` and again as hex scripts in the decoded `inputs` and `outputs` JSON, were **71% of a `transactions` row** on 2026-11-15 (Q3, 2026-11-15-q3): about 2.5 KB a tx, so roughly half the database (derived, section 1).
+- The hold is a full `pg_dump` of that database in S3 Glacier Instant Retrieval, `raw`, `inputs` and `outputs` included, so it doesn't depend on the S3 block objects (decided 2026-12-03, [RESTORE.md](RESTORE.md) section 6, https://github.com/afomi/bitblocks/issues/55).
 - At full tip, a row for every tx in today's shape is about **30 to 73 TB** (derived, section 2), $3,400 to $8,400 a month in gp3, and the top of that range is past RDS's 64 TiB limit.
   Even with the raw bytes, the JSON and the duplicate indexes gone, a row for every tx is about 17 TB.
-- bitblocks-db was **about 563 GB used on 2026-11-17** (infra, about 22:59 UTC, restated in [this comment](https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801)); `complete_through` was 378,842 at 2026-11-18 00:35 UTC ([/api/v1/status](https://bitblocks.app/api/v1/status)).
-- The sync stops at **600,000** since 2026-11-19, raised from 400,000 with the database's storage max at 2 TB (`config/prod.exs`, `:sync_stop_at_height`); headers keep reaching the tip.
-  Estimated from header tx counts at 5.3 KB per stored tx: blocks 400,000 to about 478,000 average about 2,000 txs, then the chain thins until about 600,000, so 600,000 lands near 1.55 to 1.6 TB.
-  At the growth since 2026-11-12, 400,000 lands at about 660 to 685 GB (derived, section 4), so infra's 650 GB alarm comes first, near 394,000 to 397,000.
-- **Recommendation:** stop at 400,000 or 650 GB used, whichever comes first, as the draft said: infra sets `SYNC_STOP_AT_HEIGHT` near 394,000 at runtime, with the pause on /syncing as the backstop when the alarm fires.
-  Then a dump that leaves `raw`, `inputs` and `outputs` out, once every completed block has its S3 object, serves as the last copy and as the restore into a smaller instance.
-  Raw bytes to S3 (A), no decoded JSON (B) and the duplicate indexes dropped (D) are built only if Bitblocks is funded past 2026-12-31.
-- Five unused `transactions` indexes were dropped on prod on 2026-11-17, freeing about **6.7 GB** (https://github.com/afomi/bitblocks/issues/92); `transactions_script_analysis_version_index` is kept.
+- **Recommendation:** the restart is the one cheap moment to change shape, because RDS storage never shrinks and the restore creates a new instance anyway.
+  Build A (raw bytes to S3 block objects), B (no decoded JSON) and the rest of D (the duplicate txid index and the `input_txids` column) before the restore, and restore into the new shape: about **590 GB instead of 1.4 TB** at 600,000 (derived, section 3), and about half the bytes per tx from then on.
+  C (no row for bulk data-carrier txs) waits for a sample across 650,000 to 950,000, before the sync goes past 600,000.
 
 ## Measured on prod
 
-### 2026-11-13: Q1, Q2, Q4, Q5, Q6 (2026-11-13-measurements)
+### 2026-12-06: at the stop (infra)
+
+Read on the quiet source with the hosts at 0, before the final dump (step 7 of infra's runbook).
+
+- `complete_through` 600,000, `index.stopped` true; 646 failed blocks above the stop, left from June and July, retried when the sync resumes.
+- **Database: 1,416 GB** (`bitblocks_prod`, PostgreSQL 16.13).
+- Table data **1,128 GB**: `transactions` 1,000 GB, `spend_index` 127 GB; indexes **288 GB**.
+- 295,428,250 txs in blocks 0 to 600,000 (`headers_0_600000.json`), so 4.8 KB a tx in all, 3.8 KB of table data and 1.0 KB of indexes (derived).
+- `restore_check(unbounded: :exact)`: chain digest `bc6c55a805aa9bea6fa8f6e0f6fc8aa8ddeea91b8960dde55b866465009602ae` over 600,001 blocks; the fingerprints the restore must match are in https://github.com/afomi/bitblocks/issues/55.
+- Not measured at the stop: per-column shares (Q3) above 400,000, and how many completed blocks have their S3 block object; both are measured again on the restored copy (Q3, and `Release.tx_store_reconcile/3`).
+
+### Earlier measurements
+
+The per-column shares and index figures below are from 2026-11-13 to 2026-11-17, at 349,000 to 379,000; sections 1 to 3 rest on them.
+
+#### 2026-11-13: Q1, Q2, Q4, Q5, Q6 (2026-11-13-measurements)
 
 Infra ran them read-only at about 19:40 UTC, at `complete_through` 348,921.
 
@@ -42,7 +55,7 @@ Infra ran them read-only at about 19:40 UTC, at `complete_through` 348,921.
 - Only **167,242 of 353,645 completed blocks (47%)** had their S3 block object (`raw_object_stored_at`), so 186,403 need one before any move that drops `raw`.
   The backfill chain for them shipped in 6503f6d (https://github.com/afomi/bitblocks/issues/94); blocks over 32 MB are counted and left for multipart upload.
 
-### 2026-11-15: Q3 and the corrected Q4 (2026-11-15-q3)
+#### 2026-11-15: Q3 and the corrected Q4 (2026-11-15-q3)
 
 Run at about 16:43 UTC on a `TABLESAMPLE SYSTEM (0.05)` sample.
 Q3, average bytes per column of a `transactions` row (`pg_column_size`, so after TOAST compression), by era of 100,000 blocks:
@@ -75,7 +88,7 @@ Q4, corrected to fall back to `octet_length(raw) / 2` where `size_bytes` is null
 - OP_RETURN txs are 3.7% of rows and 1.4% of bytes below the stop height, so move C saves little there.
 - About a fifth of the stored bytes sit in txs over 1 MB, the size `Transaction.raw_in_db_max_bytes/0` names (reported on, not enforced); a system sample reads whole pages, so a few large txs swing this figure.
 
-### 2026-11-16 and 2026-11-17
+#### 2026-11-16 and 2026-11-17
 
 - 451 GB used on 2026-11-16 at about 05:40 UTC, RDS `UsedStorageGB`, the figure infra's 650 GB alarm reads (2026-11-15-q3, update of that time).
 - About 563 GB used on 2026-11-17: infra reported "bitblocks-db: about 563 GB used" in its message on backfill chain 22's completion, about 22:59 UTC, relayed to the lead session; it isn't in an inbox note ([restated here](https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801)).
@@ -94,7 +107,7 @@ Q4, corrected to fall back to `octet_length(raw) / 2` where `size_bytes` is null
 - `transactions_script_analysis_version_index` (1,025 MB) is **kept**: it had 392 scans by 2026-11-17, from that day's script_analysis backfill, which selects by version through it.
   The held migration for https://github.com/afomi/bitblocks/issues/92 must leave it out before it ships.
 - Still at 0 scans on 2026-11-13 and kept on purpose: `transactions_output_script_hashes_index` (9,622 MB), which serves `/api/v1/script/:scripthash/*` and projection filters, and `transactions_aip_signers_index` (106 MB), which Qart's projection filters on.
-- Since 2026-11-26 no code reads either of those two, nor the `input_txids` GIN, and all three are ready to drop ([INDEXES.md](INDEXES.md)).
+- Since 2026-11-26 no code reads either of those two, nor the `input_txids` GIN; all three were dropped by hand on prod in early December ([INDEXES.md](INDEXES.md)).
 
 ## 1. What fills the database
 
@@ -129,94 +142,59 @@ Either end is beyond a small budget, and 73 TB is past RDS's 64 TiB limit.
 
 ## 3. What moves out of Postgres
 
-Each move, sized at a 400,000 stop (about 106M txs, est., the draft's 20% sample of `num_tx` from `/api/v1/headers`) and at full tip (7.52B txs), at gp3's $115/TB a month:
+Each move sized at the stop (295.4M txs, at the 2026-11-13 bytes a tx; derived, and an underestimate above 400,000, where Q3's rows are larger) and at full tip (7.52B txs), at gp3's $115/TB a month:
 
-| Move | Saves at 400,000 (derived) | Saves at full tip (derived) | Costs instead |
+| Move | Saves at 600,000 (derived) | Saves at full tip (derived) | Costs instead |
 |---|---|---|---|
-| A. `raw` to S3: blocks up to 32 MB are written as verified block objects (`blocks/<height>-<hash>.bin`), and `TxStore.raw/1` reads a tx back by range | 106M × 1,040 bytes, about **110 GB, $13 a month** | 12.95 TB × 1.75 (Q3 `raw` over tx bytes), about 23 TB, $2,600 a month; less if era 5's unexplained ratio holds (est.) | S3 at $0.023/GB: 106M txs × about 600 bytes (Q3 tx bytes, 475 to 599), about 64 GB through 400,000, is $1.50 a month (derived); 12.95 TB at tip is about $300 a month |
-| B. Drop the decoded `inputs` and `outputs` JSON; parse from raw when a page needs it (`Chain.RawTx`), and keep a compact per-output summary only where an index needs it | 106M × 1,470 bytes, about **156 GB, $18 a month** | 12.95 TB × 2.3 (Q3), about 30 TB, $3,400 a month, with the same caveat | parse cost on read |
-| C. No row for bulk data-carrier txs: a tx whose only outputs are OP_RETURN data and change, matching no indexed protocol, keeps its bytes in the block object and is found through a txid locator | at most 3.7% of rows (Q4) × 106M × 5.3 KB, about **21 GB, $2 a month** | about 18 TB if 60% of the remaining txs qualify (est., unmeasured), $2,100 a month | a txid locator: 7.52B × about 40 bytes, about 300 GB as sorted files in S3 ($7 a month) or about 600 GB with its index in Postgres ($70 a month) |
-| D. Drop the duplicate indexes and column: `txid_prefix_idx` (117 bytes a row), the `input_txids` GIN (130 bytes a row) and the `input_txids` column (about 180 bytes), which `spend_index` can answer once it is complete | 106M × 427 bytes, about **45 GB, $5 a month** | 7.52B × 427 bytes, about 3.2 TB, $370 a month | the `?txid=` prefix query moves to the unique index (check its collation first); `/graph`'s forward walk (`Chain.TxGraph`, `children/1`), the flow tiles (`Bitblocks.FlowTiles`) and `Chain`'s spend depth (`do_spend_depth/3`) move onto `spend_index`, after confirming `spend_index` is complete over the stored range (tx_steps v7, which fills it for older rows, was applied over 0..180,830, 2026-11-15-q3) |
-| Done: five unused indexes (https://github.com/afomi/bitblocks/issues/92) | 6.7 GB freed on 2026-11-17, about 93 bytes a row | about 0.7 TB | none: 0 scans each |
+| A. `raw` to S3: blocks up to 32 MB are written as verified block objects (`blocks/<height>-<hash>.bin`), and `TxStore.raw/1` reads a tx back by range | 295.4M × 1,040 bytes, about **307 GB, $35 a month** | 12.95 TB × 1.75 (Q3 `raw` over tx bytes), about 23 TB, $2,600 a month; less if era 5's unexplained ratio holds (est.) | S3 at $0.023/GB for the block objects 0 to 600,000 (sized from `blocks.size` on the restored copy); 12.95 TB at tip is about $300 a month |
+| B. Drop the decoded `inputs` and `outputs` JSON; parse from raw when a page needs it (`Chain.RawTx`), and keep a compact per-output summary only where an index needs it | 295.4M × 1,470 bytes, about **434 GB, $50 a month** | 12.95 TB × 2.3 (Q3), about 30 TB, $3,400 a month, with the same caveat | parse cost on read |
+| C. No row for bulk data-carrier txs: a tx whose only outputs are OP_RETURN data and change, matching no indexed protocol, keeps its bytes in the block object and is found through a txid locator | at most 3.7% of rows (Q4) × 295.4M × 4.8 KB, about **52 GB, $6 a month** | about 18 TB if 60% of the remaining txs qualify (est., unmeasured), $2,100 a month | a txid locator: 7.52B × about 40 bytes, about 300 GB as sorted files in S3 ($7 a month) or about 600 GB with its index in Postgres ($70 a month) |
+| D. The rest of the duplicates: `txid_prefix_idx` (117 bytes a row) and the `input_txids` column (about 180 bytes), which `spend_index` can answer once it is complete | 295.4M × 297 bytes, about **88 GB, $10 a month** | 7.52B × 297 bytes, about 2.2 TB, $260 a month | the `?txid=` prefix query moves to the unique index (check its collation first); `/graph`'s forward walk (`Chain.TxGraph`, `children/1`), the flow tiles (`Bitblocks.FlowTiles`) and `Chain`'s spend depth (`do_spend_depth/3`) move onto `spend_index`, after confirming `spend_index` is complete over the stored range |
+| Done: five unused indexes (https://github.com/afomi/bitblocks/issues/92), and the `input_txids`, `output_script_hashes` and `aip_signers` GIN indexes ([INDEXES.md](INDEXES.md)) | 6.7 GB on 2026-11-17, then about 51 GB of indexes (141 to 90 GB) | | none: no reader |
 
-What it leaves at full tip, with A, B and D: about 2.3 KB a row (5.3 KB less 2.5, 0.43 and 0.09), so about **17 TB** for a row per tx ($2,000 a month), or about **6.9 TB** ($790 a month) if C's 60% holds, plus about $300 a month in S3 (derived).
+With A, B and D, the database at 600,000 is about **590 GB** instead of 1,416 GB (1,416 less 307, 434 and 88, derived), $68 a month of gp3 against $163.
+At full tip, A, B and D leave about 2.3 KB a row (5.3 KB less 2.5, 0.43 and 0.09), so about **17 TB** for a row per tx ($2,000 a month), or about **6.9 TB** ($790 a month) if C's 60% holds, plus about $300 a month in S3 (derived).
 Within a 1 TB database the whole chain allows about 133 bytes a tx, less than a txid and its index.
 The shape that fits is headers and block totals for every block, a txid locator for every tx, and full rows only for the txs an index serves (protocols, tokens, the addresses and scripts asked about).
 
 Before any move:
 
-- Every completed block needs its block object before `raw` leaves a row: 186,403 lacked one on 2026-11-13; the backfill chain is https://github.com/afomi/bitblocks/issues/94, and `Release.tx_store_reconcile/3` confirms the count.
-- Blocks over 32 MB get no block object today, and they hold most of the bytes above 650,000 (est.); `Chain.BlockStream` already reads any block as a stream, so they can go to S3 as multipart uploads.
-- RDS allocated storage never shrinks: trimming rows frees space for new rows, not money.
-  The saving becomes money only through a dump and restore into a new, smaller instance, which the spin-down's dump already does (section 5).
-- Trimming in place by `UPDATE` writes a new version of every row first, needing free space while it runs, and on 2026-11-15 a non-HOT update cost an insert into each of 21 indexes (16 since the drop) on a table that RAM can't hold (2026-11-15-q3); a restore that leaves the columns out avoids both.
-- C and its 60% need measuring above 620,000; prod holds only recent tip blocks there (completed up to 957,679, 2026-11-15-q3), so a sample across 650,000 to 950,000 still has to come from our node, a few thousand blocks.
+- Every completed block needs its block object before `raw` leaves a row: 186,403 lacked one on 2026-11-13 (https://github.com/afomi/bitblocks/issues/94), and the count at 600,000 is unmeasured; `Release.tx_store_reconcile/3` on the restored copy confirms it.
+- Blocks over 32 MB get no block object today; `Chain.BlockStream` already reads any block as a stream, so they can go to S3 as multipart uploads (not built). Below 600,000 there are few such blocks; above it they hold most of the bytes (est.).
+- RDS allocated storage never shrinks: trimming rows in place frees space for new rows, not money.
+  The saving becomes money only by restoring into a new, smaller instance, which is what the restart does.
+- Trimming in place by `UPDATE` writes a new version of every row first, needing free space while it runs, and each non-HOT update inserts into every index on a table RAM can't hold (2026-11-15-q3); a restore that leaves the columns out avoids both.
+- C and its 60% need measuring above 620,000, from our node: a sample of a few thousand blocks across 650,000 to 950,000.
 
-## 4. Heights until the plan lands
+## 4. The restart
 
-The sync stops at 400,000 (`config/prod.exs`, since 2026-11-13); `SYNC_STOP_AT_HEIGHT` moves it at runtime and the pause on /syncing (`Sync.set_paused/1`) stops dispatch at once.
-Nothing in the code stops the sync on storage used, so a stop at 650 GB is one of those two, done by infra.
-Headers keep reaching the tip either way, and every page says how far it is complete.
-Live: `complete_through` 378,842, `stop_height` 400,000 ([/api/v1/status](https://bitblocks.app/api/v1/status), 2026-11-18 00:35 UTC).
+The dump holds the database as it was at the stop, every column included ([RESTORE.md](RESTORE.md) section 6).
+Two ways to bring it back:
 
-Growth on RDS used storage, the measure the alarm reads (derived): about 393 GB at 2026-11-12 19:27 UTC to about 563 GB at 2026-11-17 22:59 UTC is about 170 GB.
-Over the 29,921 blocks from 348,921 to 378,842 that is **about 5.7 GB per 1,000 blocks**, or about 4.7 GB without the tx_types apply's 30 GB of dead versions; the script_analysis backfill's dead versions are also in both figures.
-Both heights are approximate: `complete_through` was at most 348,921 on 2026-11-12 and at most 378,842 at the 563 GB reading, and the two errors pull in opposite directions.
-So the 21,158 blocks left to 400,000 add about 100 to 120 GB, landing at **about 660 to 685 GB**, and 650 GB used arrives near 394,000 to 397,000.
-If the 563 GB is `pg_database_size` instead (against 370 GB), the rate is 5.5 to 6.5 GB, and 650 GB arrives near 392,000 to 395,000.
-
-| Stop at | Used at the stop (derived) | Extra gp3 a month over today's 563 GB | Fits infra's 650 GB alarm? |
+| Restore | Database at 600,000 (derived) | gp3 a month | Needs first |
 |---|---|---|---|
-| now (about 379,000) | about 563 GB | $0 | yes |
-| 650 GB used (about 394,000 to 397,000) | 650 GB | about $10 | yes, at the line |
-| 400,000 | about 660 to 685 GB | about $11 to $14 | no: the alarm moves, or the sync stops first |
-| continue to the 1,000 GB ceiling | 1,000 GB near 455,000 to 470,000 | about $50 | no, and writes fail at the ceiling |
+| As is | about 1,416 GB, allocated from about 1.5 TB | about $163 | nothing beyond RESTORE.md |
+| In the new shape: A, B and D, restored with `raw`, `inputs` and `outputs` left out | about 590 GB | about $68 | A, B and D built and tested; every completed block's object in S3 (built from the restored copy's `raw` before it is dropped, or from the node) |
 
-**Recommended: stop at 400,000 or 650 GB used, whichever comes first**, which on today's growth is 650 GB.
-How: infra sets `SYNC_STOP_AT_HEIGHT` near the computed height, 394,000 now, at runtime, and moves it as the rate firms up; the pause on /syncing is the backstop when the 650 GB alarm fires.
-Every row written before the moves is in the shape this plan replaces and makes the last dump larger, and the dollars between the options are small; the alarm, the permanent allocation and the dump size are what differ.
-If Bitblocks is funded, sync resumes in the new shape once A, B and D are built and tested, and C decides how far past 400,000 it then goes.
+The second is a restore in two steps: restore the dump as is into a temporary instance, write the missing block objects from its `raw`, then copy into the new instance without the moved columns (`pg_dump --exclude-table-data=transactions` plus `\copy (SELECT <every column but raw, inputs, outputs> FROM transactions)`), and run `restore_check` on the result.
+The fingerprints change with the columns, so the check that the copy is whole is the chain digest and the row counts, not the full fingerprint.
 
-## 5. Fit with the 2026-12-31 spin-down
+## Decisions before the sync resumes
 
-Without funding, Bitblocks spins down by 2026-12-31, and its last copy is a dump to S3 Glacier (https://github.com/afomi/bitblocks/issues/55).
-`pg_dump` writes table data and index definitions, not index contents or dead rows, so the dump is about the heap and TOAST size: 277 GB on 2026-11-13 (`transactions` 248 GB and `spend_index` 29 GB), about 4.0 KB a tx (derived).
+Settled since the draft of 2026-11-17:
 
-| Database at | Data to dump (derived) | Compressed (est., zstd on hex about 2:1) | Time on db.m7g.large (est., one stream at 40 to 80 MB/s) | Glacier Deep Archive a month |
-|---|---|---|---|---|
-| 400,000, as is | 106M × 4.0 KB, about 420 GB | about 170 to 210 GB | about 1.5 to 3 hours | about $0.20 |
-| 400,000, `raw`, `inputs`, `outputs` left out | 420 GB less 106M × 2.5 KB, about 155 GB | about 50 to 80 GB (est., 2 to 3:1 without the hex) | about 30 minutes to 1 hour | about $0.07 |
-| full tip, as is | about 75% of 30 to 73 TB (no index contents), about 23 to 55 TB | about 12 to 28 TB | about 3 to 16 days | about $12 to $28 |
+- **Stop height:** 600,000, with the storage max at 2 TB (decided 2026-11-19); reached 2026-12-06 at 1,416 GB.
+- **`transactions_script_analysis_version_index`:** kept (2026-11-17); script_analysis backfills select by version through it.
+- **How the hold lands:** a full dump in S3 Glacier Instant Retrieval, the instance deleted (decided 2026-12-03); the leaner dump that left the raw columns out was not used, since it depended on every block object.
 
-`transactions` is one table, so a parallel dump (`-j`) does not speed it up.
-To leave the raw columns out: `pg_dump --exclude-table-data=transactions` for everything else, plus `\copy (SELECT <every column but raw, inputs, outputs> FROM transactions) TO PROGRAM 'zstd …'`.
-The raw bytes are in the S3 block objects; keep that bucket (or move it to Glacier) alongside the dump, once every completed block has its object.
-So the stop height and the spin-down agree: the database stays near 650 GB, and the last copy is under about 210 GB either way.
+Open, for the restart:
 
-## Decisions for the maintainer
-
-Each item, with its measured or derived cost; the status line records each answer.
-
-1. **Stop height.** Recommended: 400,000 or 650 GB used, whichever comes first.
-   How: infra sets `SYNC_STOP_AT_HEIGHT` near the computed height (394,000 now) at runtime, with the pause on /syncing as the backstop when the alarm fires.
-   Options: stop now (about 563 GB, $0 more a month); at 650 GB used (near 394,000 to 397,000, about $10 a month more); at 400,000 (about 660 to 685 GB, about $11 to $14 a month more, past infra's alarm).
-2. **`transactions_script_analysis_version_index`** (1,025 MB, 392 scans on 2026-11-17).
-   Recommended: keep it, and take it out of the held migration for https://github.com/afomi/bitblocks/issues/92.
-   Dropping it saves about 1 GB, and script_analysis backfills would scan by block range instead.
-3. **A. `raw` to S3.** Saves about 110 GB at 400,000 ($13 a month) and about 23 TB at tip ($2,600 a month), for $1.50 a month of S3 at 400,000.
-   It first needs every completed block's object (https://github.com/afomi/bitblocks/issues/94) and, past 400,000, multipart objects for blocks over 32 MB (not built).
-   Code: the sync stops writing `raw` for blocks with an object; single-tx readers already fall back to the store (5e3c32e).
-4. **B. No decoded `inputs` and `outputs` JSON.** Saves about 156 GB at 400,000 ($18 a month) and about 30 TB at tip ($3,400 a month), for parse cost on read.
-   Code: every reader of `inputs` and `outputs` parses from the raw bytes instead (up to 30 files under `lib/` by a loose grep for `inputs` and `outputs`).
-5. **C. No row for bulk data-carrier txs.** Saves at most about 21 GB at 400,000 ($2 a month); at tip about 18 TB if 60% qualify, which is unmeasured.
-   Recommended: decide after the 650,000 to 950,000 sample, before the sync resumes past 400,000.
-6. **D. Drop `txid_prefix_idx`, the `input_txids` GIN and column.** Saves about 45 GB at 400,000 ($5 a month) and about 3.2 TB at tip ($370 a month).
-   Code: `/graph`'s forward walk, the flow tiles and `Chain`'s spend depth move onto `spend_index`, after confirming it is complete over the stored range; the `?txid=` prefix query moves to the unique index.
-7. **How the savings land.** Recommended: a dump that leaves `raw`, `inputs` and `outputs` out (about 50 to 80 GB compressed), restored into a new, smaller instance, and the same dump as the Glacier copy (https://github.com/afomi/bitblocks/issues/55), once `Release.tx_store_reconcile/3` shows every completed block has its object.
-   Without that, a dump that leaves `raw` out loses the bytes of the 186,403 blocks (53%) that lacked one on 2026-11-13.
-   Trimming in place frees space but not money, since RDS allocation never shrinks.
-8. **Build A, B and D now, or only if funded.** Through 400,000 they save about $36 a month together (A $13, B $18, D $5), against a spin-down on 2026-12-31 unless funded; their case is the tip.
-   Recommended: only if funded; the leaner dump (decision 7) needs none of them, only https://github.com/afomi/bitblocks/issues/94.
+1. **Restore in the new shape, or as is.** Recommended: the new shape (section 4): about 590 GB instead of 1.4 TB, about $95 a month less, and every block after it about half the size.
+   It costs building and testing A, B and D first, and a restore in two steps.
+2. **Build A, B and D before the restore.** Recommended: yes, as one piece of work when funding arrives, since the restore is the moment their savings turn into money; built after, they free space but not money.
+   B is the largest change: every reader of `inputs` and `outputs` parses from the raw bytes instead (up to 30 files under `lib/` by a loose grep).
+3. **C, no row for bulk data-carrier txs.** Recommended: decide from the 650,000 to 950,000 sample, before the sync goes past 600,000.
+4. **The next stop height.** Set from the new shape's bytes a tx and the instance's allocation, once 1 to 3 are decided; not before.
 
 ## SQL behind the numbers
 
@@ -304,4 +282,4 @@ SELECT count(*) FILTER (WHERE sync_state = 'completed') AS completed,
 FROM blocks;
 ```
 
-Rerunning Q1 and Q6 after the stop gives the final bytes per tx at 400,000, and Q6 again after https://github.com/afomi/bitblocks/issues/94 confirms every completed block has its object.
+Rerunning Q1, Q3 and Q6 on the restored copy gives the bytes per tx and the per-column shares at 600,000, and Q6 again after https://github.com/afomi/bitblocks/issues/94 confirms every completed block has its object.
