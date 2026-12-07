@@ -37,7 +37,7 @@ The sync loop is in [docs/SYNCING.md](docs/SYNCING.md).
 Deploys are held until a restore: a push to `develop` that isn't docs-only runs the deploy.
 
 Parked with the pause, ready to resume: the election dogfood ([docs/ELECTION_DOGFOOD.md](docs/ELECTION_DOGFOOD.md), epic https://github.com/afomi/bitblocks/issues/140).
-Still open (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138): a wallet ballot in qart (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
+Still open (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138): a wallet ballot (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
 
 The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the funded address, https://github.com/afomi/bitblocks/issues/58.
 
@@ -77,7 +77,7 @@ The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the 
      The quote request is built (2026-11-19, `/pricing#cloud`, `Bitblocks.CloudQuote`): the filter as the projection API takes it, a capped estimate over blocks to `complete_through`, and "Request a quote" by mail to enterprise@bitblocks.app.
      No price is set; quotes from `/admin/quotes`, subscriptions and `/account/services` come with the groundwork.
   Lines 3 and 4 price from per-key use counting, which is measured now ([docs/USAGE_METERING.md](docs/USAGE_METERING.md), https://github.com/afomi/bitblocks/issues/61).
-- Paid crawler access (x402), through the shared `x402_ex` library (https://github.com/afomi/x402_ex); jurisdictional builds MPP as its phase 2:
+- Paid crawler access (x402), through the shared `x402_ex` library (https://github.com/afomi/x402_ex):
   - The deposit address, one per app, lives only in the secret as `X402_PAY_TO`, never in this public repo.
   - The maintainer's steps, from the deposit address to live mode: [docs/STRIPE.md, "Turning x402 on"](docs/STRIPE.md#turning-x402-on); `Release.x402_status()` says what's missing.
   - Live mode waits on the maintainer: Stripe's crypto approval, CDP keys (`CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`) and one accepted live `/verify` (`Release.x402_cdp_verify_check(apply: true)`), a price the maintainer sets, and their go.

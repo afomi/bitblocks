@@ -7,12 +7,9 @@ For how bitblocks uses the node and falls back to public sources, see `SYNCING.m
 
 ## The production box
 
-The production node's layout, how to get in, how to change a setting and how to restart it live in `~/workspace/docker-bitcoinsv/CLAUDE.md`, section "Production box".
-That section is the source of truth for the box; this runbook doesn't repeat it.
-In short: the container is `bsvd-node-server`, and the live config is `/sirius/bitcoinsv/bsvd-data/.bitcoin/bitcoin.conf` on the box (`/bitcoinsv/.bitcoin/bitcoin.conf` inside the container).
-The repo's own `bitcoin.conf` is only the image's default, so editing it changes nothing on the box.
-Restart with `sudo -n docker restart -t 3600 bsvd-node-server`, never `bitcoin-cli stop`: the restart policy is `unless-stopped`, so Docker starts the node again the moment it exits.
-Reach the box with `ops/box` in `~/workspace/docker-bitcoinsv` (its address is in the gitignored `ops/box.env`).
+The production node's layout, how to get in, how to change a setting and how to restart it are documented privately, outside this repo; that is the source of truth for the box, and this runbook doesn't repeat it.
+In short: the node runs in a container whose live config is on the box, not in any repo, so editing an image's default `bitcoin.conf` changes nothing there.
+Restart the container with a long stop timeout, never `bitcoin-cli stop`: with a restart policy of `unless-stopped`, Docker starts the node again the moment it exits.
 
 What follows is what bitblocks needs from any node, and a general runbook for standing one up.
 Where its examples name a container or a path, they are examples for a new node; on the production box, use the values above.

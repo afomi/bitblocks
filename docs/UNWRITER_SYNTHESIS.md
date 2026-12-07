@@ -2,7 +2,7 @@
 
 *Technical feedback on Bitblocks through the lens of _unwriter's Unix-philosophy Bitcoin stack.*
 
-You have a remarkable artifact in `~/workspace/unwriter/` — a near-complete mirror of the interplanaria ecosystem (Planaria, Bitbus, Bitsocket, Bitquery, TXO/BPU/BOB, TXT, Bitcache, Datapay, Overpool, Localchain, bit://, Sticker, Bottle).
+unwriter's stack is a remarkable artifact — a near-complete record of the interplanaria ecosystem (Planaria, Bitbus, Bitsocket, Bitquery, TXO/BPU/BOB, TXT, Bitcache, Datapay, Overpool, Localchain, bit://, Sticker, Bottle).
 It is one of the cleanest expressions of the Unix philosophy applied to a blockchain that exists.
 This document synthesizes what made it work, names what Bitblocks already does well, and identifies the gaps — written as constructive feedback, not reverence.
 

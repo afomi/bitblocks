@@ -7,7 +7,7 @@ Measurements: prod's of 2026-11-13 and 2026-11-15 (the per-column shares), and i
 Every figure names its source.
 **Measured** means read from prod, the code or public chain data; **derived** means computed from measured figures, with the arithmetic shown; **est.** means an estimate no query has checked yet.
 Infra's earlier measurements are restated in a comment on https://github.com/afomi/bitblocks/issues/96 (https://github.com/afomi/bitblocks/issues/96#issuecomment-6965455801), and the index drop in https://github.com/afomi/bitblocks/issues/92.
-The short names below are infra's notes, kept in the main checkout's `.claude/inbox/` and not committed: `2026-11-13-measurements` is `from-infra-2026-11-13-storage-plan-measurements.md`, and `2026-11-15-q3` is `from-infra-2026-11-15-backfills-and-q3.md`.
+The short names below are infra's measurement notes, which are not in this repo: `2026-11-13-measurements` (2026-11-13) and `2026-11-15-q3` (2026-11-15).
 Related: [TX_STORAGE.md](TX_STORAGE.md) (the tx store and its order of work), [RESTORE.md](RESTORE.md) (section 6, the restore from the dump), [SPIN_DOWN.md](SPIN_DOWN.md), [DERIVED_DATA.md](DERIVED_DATA.md), [SYNCING.md](SYNCING.md).
 
 ## Summary

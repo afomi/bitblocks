@@ -88,4 +88,4 @@ Before publishing `/start/interop`, see the last known gap in [INTEROP_KIT.md](I
 
 All eight views stay labelled Draft until the maintainer confirms them (decided 2026-11-05).
 
-Payments (decided 2026-11-05, and [INTEROP_KIT.md](INTEROP_KIT.md)), Standards (Qart `docs/INTEROP.md`), Identity (Qart `docs/IDENTITY_INTEROP.md`, `docs/IDENTITY_AND_TRANSACTIONS.md`, and `docs/BAP.md` here), Wallets (Qart `docs/BRC100.md`, `docs/INTEROP.md`), Experiences (`DESIGN.md`, Qart `docs/positioning/POSITIONING.md`), Applications (`docs/ADOPTION_SPECTRUM.md`, Qart `docs/INTEROP.md` and `docs/IDENTITY_AND_TRANSACTIONS.md`), Resources and Things we find interesting (selected for this page).
+Payments (decided 2026-11-05, and [INTEROP_KIT.md](INTEROP_KIT.md)), Standards, Identity (`docs/BAP.md`), Wallets, Experiences (`DESIGN.md`), Applications (`docs/ADOPTION_SPECTRUM.md`), Resources and Things we find interesting (selected for this page).

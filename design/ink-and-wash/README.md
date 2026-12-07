@@ -1,7 +1,7 @@
 # Ink and wash (bitblocks)
 
-Drawings in qart's ink-and-wash style, the style of the qart `/labs` hero (`labs-bench`).
-The recipe lives in qart: `~/workspace/qart/design/ink-and-wash/README.md`.
+Drawings in an ink-and-wash style.
+The recipe is kept outside this repo.
 Same fixed style block, same Grok CLI command, one subject per prompt.
 
 Bitblocks pages are dark, and black ink vanishes on a dark page.

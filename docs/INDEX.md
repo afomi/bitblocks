@@ -16,7 +16,7 @@ Docs marked *(mixed)* are mostly aspirational but contain sections that accurate
 - `INDEXES.md` — which indexes on `transactions` the code reads, the GIN indexes ready to drop, what reads instead, and the drop SQL for infra.
 - `DERIVED_DATA.md` — ingested data vs derived metadata: every derived field with its step, version, cost and backfill; the per-row version stamps; the `derivation_runs` record; and how to verify a backfill.
 - `TX_PIPELINE.md` — what happens after a tx comes in: the ordered steps of `Chain.TxPipeline` (analysis, sats in and out, fee, burned, spends, tokens, Bitcom, block totals), the read-time facts, and how to add a step.
-- `NODE_OPERATIONS.md` — what bitblocks needs from the SV node, and a runbook for one; the production box itself is in `~/workspace/docker-bitcoinsv/CLAUDE.md`, "Production box".
+- `NODE_OPERATIONS.md` — what bitblocks needs from the SV node, and a runbook for one; the production box itself is documented privately, outside this repo.
 - `PERFORMANCE.md` — RPC- and HTTP-layer optimizations under the sync jobs.
 - `MEMORY_OPTIMIZATION.md` — diagnosing and fixing BEAM memory pressure in the running app.
 - `LARGE_BLOCKS.md` — handling multi-million-tx blocks and hundreds-of-MB RPC responses.
