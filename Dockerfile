@@ -79,6 +79,11 @@ RUN mix release
 # start a new build stage so that the final image will only contain
 # the compiled release and other runtime necessities
 FROM ${RUNNER_IMAGE} AS final
+# Weekly OS security refresh: the deploy passes the
+# ISO week as OS_REFRESH_WEEK, so this layer misses the build cache on the first deploy each week.
+ARG OS_REFRESH_WEEK=unset
+RUN echo "OS refresh ${OS_REFRESH_WEEK}" && apt-get update -y && apt-get upgrade -y \
+  && apt-get clean && rm -f /var/lib/apt/lists/*_*
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses5 locales ca-certificates curl \
