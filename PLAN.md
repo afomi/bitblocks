@@ -35,6 +35,8 @@ The sync loop is in [docs/SYNCING.md](docs/SYNCING.md).
 2. Record the measured restore times on that issue, and replace the estimates in [docs/RESTORE.md](docs/RESTORE.md) section 6.9.
 
 Deploys are held until a restore: a push to `develop` that isn't docs-only runs the deploy.
+develop is ahead of what last deployed (c7b6c45): https://github.com/afomi/bitblocks/pull/237, https://github.com/afomi/bitblocks/pull/238, https://github.com/afomi/bitblocks/pull/239 and https://github.com/afomi/bitblocks/pull/240 merged with `[skip ci]` on 2026-12-08.
+The restart ships them: run the deploy workflow by hand (workflow_dispatch) once the hosts are back.
 
 Parked with the pause, ready to resume: the election dogfood ([docs/ELECTION_DOGFOOD.md](docs/ELECTION_DOGFOOD.md), epic https://github.com/afomi/bitblocks/issues/140).
 Still open (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138): a wallet ballot (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
