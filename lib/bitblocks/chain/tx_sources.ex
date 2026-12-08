@@ -19,7 +19,7 @@ defmodule Bitblocks.Chain.TxSources do
 
   require Logger
 
-  alias Bitblocks.Chain.Block
+  alias Bitblocks.Chain.{Block, RawBlock, TxIngest}
   alias Bitblocks.Woc
 
   @doc "Whether WhatsOnChain may be used as a fallback (`:woc_fallback`, default true)."
@@ -50,7 +50,18 @@ defmodule Bitblocks.Chain.TxSources do
   node's prune height), WhatsOnChain for the rest.
   """
   @spec fetch_raw([String.t()], Block.t()) :: %{String.t() => map() | {:error, term()}}
-  def fetch_raw(txids, %Block{} = block) do
+  def fetch_raw(txids, %Block{} = block), do: fetch(txids, block, &own_json/1)
+
+  @doc """
+  Where each of `txids` sits, for the reorg reconciler: the node's
+  `getrawtransaction(txid, 1)` map, else WhatsOnChain's placement fields only
+  (`txid`, `blockhash`, `confirmations`, `blockheight`, `blocktime`, `time`),
+  never its decoded contents. Same errors as `fetch_raw/2`.
+  """
+  @spec locate([String.t()], Block.t()) :: %{String.t() => map() | {:error, term()}}
+  def locate(txids, %Block{} = block), do: fetch(txids, block, &placement/1)
+
+  defp fetch(txids, block, from_woc_tx) do
     from_node =
       if node_has_block?(block) do
         case rpc().batch_getrawtransaction(txids, 1) do
@@ -69,19 +80,25 @@ defmodule Bitblocks.Chain.TxSources do
     if missing == [] or not fallback_enabled?() do
       from_node
     else
-      Map.merge(from_node, from_woc(missing))
+      Map.merge(from_node, from_woc(missing, from_woc_tx))
     end
   end
 
   # WoC bulk lookups take 20 txids. A txid WoC doesn't return keeps an error;
   # a rate limit marks the rest of the chunk :rate_limited.
-  defp from_woc(txids) do
+  defp from_woc(txids, from_woc_tx) do
     txids
     |> Enum.chunk_every(Woc.bulk_size())
     |> Enum.reduce(%{}, fn chunk, acc ->
       case Woc.txs(chunk) do
         {:ok, txs} ->
-          found = for tx <- txs, is_map(tx), tx["txid"] in chunk, into: %{}, do: {tx["txid"], tx}
+          found =
+            for tx <- txs,
+                is_map(tx),
+                tx["txid"] in chunk,
+                into: %{},
+                do: {tx["txid"], from_woc_tx.(tx)}
+
           Map.merge(acc, Map.new(chunk, &{&1, Map.get(found, &1, {:error, :not_found})}))
 
         {:error, reason} ->
@@ -91,6 +108,27 @@ defmodule Bitblocks.Chain.TxSources do
       end
     end)
   end
+
+  @placement ["txid", "blockhash", "confirmations", "blockheight", "blocktime", "time"]
+
+  defp placement(tx), do: Map.take(tx, @placement)
+
+  # The row is built from WhatsOnChain's bytes once they hash to the txid,
+  # never from its decoded `vin`/`vout`: the inputs, outputs and spend rows
+  # are then read by us, as `OrdinalCollections.import_txs/1` does. Where it
+  # says the tx sits is carried over.
+  defp own_json(%{"txid" => txid, "hex" => hex} = tx) when is_binary(txid) and is_binary(hex) do
+    with true <- TxIngest.body_matches_txid?(hex, txid),
+         {:ok, bytes} <- Base.decode16(hex, case: :mixed) do
+      txid |> RawBlock.tx_json(bytes) |> Map.merge(Map.take(tx, @placement))
+    else
+      _ -> {:error, :body_mismatch}
+    end
+  rescue
+    _ -> {:error, :undecodable}
+  end
+
+  defp own_json(_tx), do: {:error, :body_mismatch}
 
   @doc "True for a rate-limit error from either source."
   def rate_limited?(:rate_limited), do: true

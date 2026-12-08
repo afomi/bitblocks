@@ -122,25 +122,68 @@ defmodule Bitblocks.Chain.TxSourcesTest do
     end
   end
 
+  # The genesis coinbase: real bytes whose double sha256 is its txid.
+  @coinbase_txid "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+  @coinbase_hex "01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff4d04ffff001d0104455468652054696d65732030332f4a616e2f32303039204368616e63656c6c6f72206f6e206272696e6b206f66207365636f6e64206261696c6f757420666f722062616e6b73ffffffff0100f2052a01000000434104678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5fac00000000"
+
   describe "fetch_raw/2" do
     test "txs the node can't serve are fetched from WoC; node results are kept" do
       block = block_fixture(%{})
       RpcStub.stub_getrawtransaction("a", 1, %{"txid" => "a", "hex" => "00"})
-      RpcStub.stub_getrawtransaction("b", 1, {:error, %{"code" => -5, "message" => "No such tx"}})
-      Process.put(:woc_txs, %{"b" => %{"txid" => "b", "hex" => "01"}})
 
-      results = TxSources.fetch_raw(["a", "b", "c"], block)
+      RpcStub.stub_getrawtransaction(
+        @coinbase_txid,
+        1,
+        {:error, %{"code" => -5, "message" => "No such tx"}}
+      )
+
+      Process.put(:woc_txs, %{
+        @coinbase_txid => %{"txid" => @coinbase_txid, "hex" => @coinbase_hex}
+      })
+
+      results = TxSources.fetch_raw(["a", @coinbase_txid, "c"], block)
 
       assert results["a"]["hex"] == "00"
-      assert results["b"]["hex"] == "01"
+      assert results[@coinbase_txid]["hex"] == @coinbase_hex
       assert {:error, _} = results["c"]
+    end
+
+    test "a WoC body is rebuilt from its bytes, not from WoC's decoded vin and vout" do
+      block = block_fixture(%{})
+
+      Process.put(:woc_txs, %{
+        @coinbase_txid => %{
+          "txid" => @coinbase_txid,
+          "hex" => @coinbase_hex,
+          "vin" => [%{"txid" => String.duplicate("ab", 32), "vout" => 7}],
+          "vout" => [%{"value" => 21_000_000, "n" => 0, "scriptPubKey" => %{"hex" => "6a"}}]
+        }
+      })
+
+      assert %{@coinbase_txid => tx} = TxSources.fetch_raw([@coinbase_txid], block)
+      assert [%{"coinbase" => _}] = tx["vin"]
+      assert [%{"value" => value, "n" => 0, "scriptPubKey" => %{"hex" => script}}] = tx["vout"]
+      assert value == 50
+      assert String.starts_with?(script, "4104678afdb0")
+    end
+
+    test "a WoC body whose bytes don't hash to the txid is refused" do
+      block = block_fixture(%{})
+      Process.put(:woc_txs, %{@coinbase_txid => %{"txid" => @coinbase_txid, "hex" => "00"}})
+
+      assert %{@coinbase_txid => {:error, :body_mismatch}} =
+               TxSources.fetch_raw([@coinbase_txid], block)
     end
 
     test "a failed node batch falls back to WoC for every txid" do
       block = block_fixture(%{})
-      Process.put(:woc_txs, %{"a" => %{"txid" => "a", "hex" => "00"}})
 
-      assert %{"a" => %{"hex" => "00"}} = TxSources.fetch_raw(["a"], block)
+      Process.put(:woc_txs, %{
+        @coinbase_txid => %{"txid" => @coinbase_txid, "hex" => @coinbase_hex}
+      })
+
+      assert %{@coinbase_txid => %{"hex" => @coinbase_hex}} =
+               TxSources.fetch_raw([@coinbase_txid], block)
     end
 
     test "a WoC rate limit surfaces as :rate_limited on the missing txids" do
@@ -148,6 +191,26 @@ defmodule Bitblocks.Chain.TxSourcesTest do
       Process.put(:woc_txs_error, {:http_status, 429, "slow down"})
 
       assert %{"a" => {:error, :rate_limited}} = TxSources.fetch_raw(["a"], block)
+    end
+  end
+
+  describe "locate/2" do
+    test "keeps only where WoC says a tx sits, never its decoded contents" do
+      block = block_fixture(%{})
+
+      Process.put(:woc_txs, %{
+        "a" => %{
+          "txid" => "a",
+          "blockhash" => "h",
+          "confirmations" => 3,
+          "vout" => [%{"value" => 1}]
+        }
+      })
+
+      assert %{"a" => %{"txid" => "a", "blockhash" => "h", "confirmations" => 3} = tx} =
+               TxSources.locate(["a"], block)
+
+      refute Map.has_key?(tx, "vout")
     end
   end
 end

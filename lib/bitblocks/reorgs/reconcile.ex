@@ -343,7 +343,7 @@ defmodule Bitblocks.Reorgs.Reconcile do
     txids
     |> Enum.chunk_every(@chunk)
     |> Enum.flat_map(fn chunk ->
-      results = TxSources.fetch_raw(chunk, probe)
+      results = TxSources.locate(chunk, probe)
       Enum.map(chunk, &{&1, classify(Map.get(results, &1), orphan)})
     end)
     |> Enum.reduce({[], [], []}, fn
