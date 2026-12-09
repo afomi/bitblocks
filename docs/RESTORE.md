@@ -527,15 +527,17 @@ Section 2.2 says what each line means and where a mismatch lies.
 
 ### 6.9 How long it takes
 
-Infra's estimates for about 1.4 TiB at 600,000, **to be replaced by the rehearsal's measured numbers** (infra records them on https://github.com/afomi/bitblocks/issues/55 when it proves the dump restores, before the old instance is deleted):
+Measured in the rehearsal that proved the dump restores, on 2026-12-06 to 2026-12-08, before the production database was deleted (https://github.com/afomi/bitblocks/issues/55).
+The archive is 42 files, 369.4 GB; every sha256 checked, and the restore's fingerprints matched the source's through block 600,000.
 
-| Step | Time (est.) |
+| Step | Time |
 |---|---|
-| Restore box and instance up | under an hour |
-| Read the dump back from S3, and check its sha256s | about 1 hour |
-| `pg_restore --jobs=4`, with index builds, then `ANALYZE` | 8 to 16 hours |
-| `restore_check(unbounded: :exact)` | 1 to 3 hours |
-| Secret, hosts, deploy, DNS | about 1 hour |
-| **From go to the app answering** | **about a day** |
+| Restore box and instance up | under an hour (not timed) |
+| Read the dump back from S3, and check its sha256s | 33 min |
+| `pg_restore --jobs=4`, with index builds | 22 h 42 min (1,295 GB of data; the index builds on `transactions` set the tail) |
+| `ANALYZE` | 25 s |
+| `restore_check(unbounded: :exact)` | 1 h 41 min |
+| Secret, hosts, deploy, DNS | about 1 hour (estimate) |
+| **From go to the app answering** | **about 26 hours: say "about a day"** |
 
 Unlike a snapshot, a restored dump doesn't load lazily from S3: the restore wrote every block of the volume, so the first reads run at full speed.

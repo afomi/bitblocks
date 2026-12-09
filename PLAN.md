@@ -7,32 +7,34 @@ Docs entrypoint: `docs/INDEX.md`.
 Design rules (authoritative for every page's look and markup): [DESIGN.md](DESIGN.md).
 Completed-work history (pre-Issues): `product-cycle/BACKLOG.md`.
 
-## Where it stands (2026-12-06)
+## Where it stands (2026-12-08)
 
-Bitblocks is paused at block 600,000.
+Bitblocks is paused at block 600,000, and the spin-down is complete.
 The sync stopped there on 2026-12-06 at 08:15Z: every block 0 to 600,000 with its merkle root rebuilt and every tx stored.
 The public artifacts are released, checked, at https://github.com/afomi/bitblocks/releases/tag/archive-600000.
 The hosts are at 0 and bitblocks.app serves the hold page.
 Bitblocks stays spun down until funding or paying clients arrive.
 
-- **The hold** is a verified `pg_dump --format=directory` in the private archive bucket, stored as `GLACIER_IR`, with a sha256 manifest and `restore_check` fingerprints from the quiet source; the database instance is deleted and no snapshot is kept (decided 2026-12-03).
-  Infra runs it from its own spin-down runbook, a step at a time on the maintainer's go, and proves the dump restores before anything is deleted: https://github.com/afomi/bitblocks/issues/55
+- **The hold** is a verified `pg_dump --format=directory` in the private archive bucket, stored as `GLACIER_IR`, with a sha256 manifest and `restore_check` fingerprints from the quiet source.
+  A rehearsal restored it to an exact match through 600,000 in about 25 hours, and then the database, its snapshots and the throwaway boxes were deleted (2026-12-08, https://github.com/afomi/bitblocks/issues/55).
+  What remains: the archive, the tx store, the secret, the images, the zone and the domain, about $6–7 a month.
 - **The page:** bitblocks.app serves a static placeholder, `priv/static/hold/index.html`, that asks for two months of runway ([docs/SPIN_DOWN.md](docs/SPIN_DOWN.md)).
+- **The tx CDN** outlived the database: cdn.bitblocks.app still serves block objects from about 181,600 to 600,000, with a few holes.
 
 Restarting needs three things:
 
 1. Funding or paying clients: the page's ask, the sponsorship (https://github.com/afomi/bitblocks/issues/26) and the paid lines below.
-2. The restore: [docs/RESTORE.md](docs/RESTORE.md) section 6 brings it back from the dump in about a day, until the rehearsal measures it.
+2. The restore: [docs/RESTORE.md](docs/RESTORE.md) section 6, about a day, as measured (section 6.9).
 3. The storage plan beyond 600,000: [docs/STORAGE_PLAN.md](docs/STORAGE_PLAN.md) (raw bytes to block objects, no decoded copies, no duplicate indexes), so the sync resumes in that shape rather than at today's size per tx.
 
 The sync loop is in [docs/SYNCING.md](docs/SYNCING.md).
 
 ## Now
 
-**The rest of the spin-down, in order.**
-
-1. Infra's runbook, on the maintainer's go: the dump (under way), the restore from S3 that proves it against the source's `restore_check` fingerprints, then the deletes: https://github.com/afomi/bitblocks/issues/55
-2. Record the measured restore times on that issue, and replace the estimates in [docs/RESTORE.md](docs/RESTORE.md) section 6.9.
+**Whether the tx CDN keeps syncing past 600,000, with no database.**
+The maintainer is considering it, so people can build BEEF from the block objects.
+bitblocks' design and cost went to infra on 2026-12-08: a Postgres-free writer on the node box, writing each block 6 deep with a per-block `.idx` (txid, offset, length), about 12.7 TB past 600,000, about $55 a month at rest in Intelligent-Tiering, with CloudFront egress the risk to guard.
+Waiting on the maintainer's yes or no, through infra; on yes, infra sends the hole list and a scoped credential, and bitblocks builds the writer.
 
 Deploys are held until a restore: a push to `develop` that isn't docs-only runs the deploy.
 develop is ahead of what last deployed (c7b6c45): https://github.com/afomi/bitblocks/pull/237, https://github.com/afomi/bitblocks/pull/238, https://github.com/afomi/bitblocks/pull/239 and https://github.com/afomi/bitblocks/pull/240 merged with `[skip ci]` on 2026-12-08.
@@ -42,6 +44,16 @@ Parked with the pause, ready to resume: the election dogfood ([docs/ELECTION_DOG
 Still open (https://github.com/afomi/bitblocks/issues/136, https://github.com/afomi/bitblocks/issues/138): a wallet ballot (https://github.com/afomi/bitblocks/issues/137), one `app` name for the record format, and MIT or CC0 for the election vectors.
 
 The live Bitcom registry ([docs/BITCOM.md](docs/BITCOM.md)) is done but for the funded address, https://github.com/afomi/bitblocks/issues/58.
+
+## Waiting on the maintainer, for the restart
+
+Carried from the 2026-11-30 session handoff; none of these can move while bitblocks is down.
+
+- BSV 402 on: `BSV402_ENABLED`, `BSV402_IDENTITY_KEY` (a new dedicated key), `BSV402_PRICE_SATS`, then the live-wallet check in [docs/BSV_402.md](docs/BSV_402.md) (slice 3); qart's key decisions, https://github.com/afomi/qart/issues/182.
+- x402 live: CDP keys and one accepted `Release.x402_cdp_verify_check(apply: true)`, recorded in x402_ex's `docs/SPEC_NOTES.md` (below, under Next).
+- The JS dependency PRs held for supply-chain caution: https://github.com/afomi/bitblocks/pull/183, https://github.com/afomi/bitblocks/pull/185, https://github.com/afomi/bitblocks/pull/187.
+- Elections: who owns `ocd-election/` ids, and real residents or test voters for Modular City; signing records needs qart's path.
+- After the restart: backup retention to 1 day (the rehearsal has passed); read a week of `throttled_anonymous` against the per-family crawler counts and recommend dropping the per-company quotas if the shared budget catches crawlers alone; confirm `/files` lists its first B:// file (https://github.com/afomi/bitblocks/issues/147, https://github.com/afomi/bitblocks/issues/155, https://github.com/afomi/bitblocks/issues/175); and whether insert cancels still cluster (https://github.com/afomi/bitblocks/issues/212).
 
 ## Ops, each one prod step from done
 
