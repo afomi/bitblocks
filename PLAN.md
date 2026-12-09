@@ -1,7 +1,7 @@
 # Bitblocks — Plan
 
 Tasks live in GitHub Issues: https://github.com/afomi/bitblocks/issues
-Labels carry status: `now` (single active thread), `next`, `needs-decision`, `deferred`; `from-inbox` marks handoff-sourced work, `ops` a prod step.
+Labels carry status: `now` (single active thread), `next`, `deferred`; `needs-ryan` plus one kind, `attention` (decide) or `hands-on` (walk through), marks what waits on the maintainer (`needs-decision` is retired); `from-inbox` marks handoff-sourced work, `ops` a prod step.
 This file links issues and doesn't restate them; when it and an issue disagree, the issue wins, and the code wins over both.
 Docs entrypoint: `docs/INDEX.md`.
 Design rules (authoritative for every page's look and markup): [DESIGN.md](DESIGN.md).
