@@ -46,9 +46,15 @@ The release must exist before DNS moves to the page: the page's footer links to 
 ## The page
 
 One file: `priv/static/hold/index.html`.
-It is self-contained: inline CSS, no scripts, no fonts, no images, no cookies and no requests of its own, so it opens from a file and from any static host.
+It is self-contained: inline CSS, no fonts, no images and no cookies, so it opens from a file and from any static host.
 Every external URL in it is a plain `<a href>` (the sponsor page, `/pricing`, GitHub docs, the `archive-600000` release and `mailto:`).
-It follows the reader's light or dark setting, since a toggle would need a script.
+It follows the reader's light or dark setting; there is no toggle.
+
+"What's still running" shows that our node still follows the chain while the indexer is paused.
+One small inline script makes the page's only requests: `https://cdn.bitblocks.app/node.json`, which the node box writes each minute (chain, blocks, best block and its time, `written_at`), and `tip.json`, the block archive's height.
+It says "online, at block N, mined M minutes ago" while `node.json` is under ten minutes old, and when it last heard from the node otherwise.
+Without the script, or if either read fails, the page reads the same, with plain links to the two files.
+The writer is `cdn_archive.py status` in the block archive's own repository; the CDN serves both files with a 60-second cache and lets `https://bitblocks.app` read them.
 
 The live app does not serve it: `hold` is not in `BitblocksWeb.static_paths/0`, so `Plug.Static` skips it and `/hold/index.html` is a 404.
 `test/bitblocks_web/hold_page_test.exs` checks that, and that the page loads nothing from another origin.
