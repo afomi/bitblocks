@@ -21,10 +21,13 @@
 >
 <style>
   /* Self-contained on purpose: this page stays up while the app is spun down
-     (docs/SPIN_DOWN.md), so it makes no requests of its own.
+     (docs/SPIN_DOWN.md), so it loads nothing to render.
+     Its one request is the small inline script at the end, which reads our
+     node's status and the archive's tip from cdn.bitblocks.app; without it the
+     page reads the same, with a link to the status instead.
      Colours follow DESIGN.md's light and dark pairs (Tailwind's gray, blue,
-     amber and the brand orange); with no script there is no toggle, so the
-     page follows the reader's system setting. */
+     amber and the brand orange); there is no toggle, so the page follows the
+     reader's system setting. */
   :root {
     --page: #ffffff;
     --card: #ffffff;
@@ -284,6 +287,23 @@
   </p>
 </section>
 
+<section aria-labelledby="running-heading">
+  <h2 id="running-heading">What's still running</h2>
+  <ul class="facts">
+    <li>
+      <strong>Our node</strong> still follows the whole chain:
+      <span id="node-status">its status is published each minute in <a href="https://cdn.bitblocks.app/node.json">node.json</a>.</span>
+    </li>
+    <li>
+      <strong>The indexer</strong> is paused at block 600,000.
+    </li>
+    <li>
+      <strong>The block archive</strong> holds each block's exact bytes, checked against its header and merkle root,
+      <span id="archive-status">up to the height in <a href="https://cdn.bitblocks.app/tip.json">tip.json</a>.</span>
+    </li>
+  </ul>
+</section>
+
 <section aria-labelledby="budget-heading">
   <h2 id="budget-heading">The budget reality, today and ahead</h2>
   <p>
@@ -455,5 +475,47 @@
 </footer>
 
 </div>
+<script>
+  // The page's one request: our node's status and the archive's tip, each a small JSON file.
+  // The box writes node.json each minute; past ten minutes old, the page says when it last heard.
+  (function () {
+    var cdn = "https://cdn.bitblocks.app/";
+    function set(id, text) {
+      var el = document.getElementById(id);
+      if (el) { el.textContent = text; }
+    }
+    function ago(ms) {
+      var m = Math.max(0, Math.round(ms / 60000));
+      if (m < 1) { return "less than a minute ago"; }
+      if (m < 120) { return m + (m === 1 ? " minute ago" : " minutes ago"); }
+      var h = Math.round(m / 60);
+      return h < 48 ? h + " hours ago" : Math.round(h / 24) + " days ago";
+    }
+    function get(name) {
+      return fetch(cdn + name, { cache: "no-store" }).then(function (r) {
+        if (!r.ok) { throw new Error(name + ": " + r.status); }
+        return r.json();
+      });
+    }
+    get("node.json").then(function (n) {
+      var now = Date.now();
+      var heard = Date.parse(n.written_at);
+      var mined = Date.parse(n.best_block_time);
+      if (!(n.blocks > 0) || isNaN(heard) || isNaN(mined)) { throw new Error("node.json: unexpected"); }
+      var block = "block " + n.blocks.toLocaleString("en-US");
+      if (now - heard > 10 * 60000) {
+        set("node-status", "last heard from " + ago(now - heard) + ", at " + block + ".");
+      } else {
+        set("node-status", "online, at " + block + ", which was mined " + ago(now - mined) + ".");
+      }
+    }).catch(function () {
+      set("node-status", "its status can't be read right now.");
+    });
+    get("tip.json").then(function (t) {
+      if (!(t.height >= 0)) { throw new Error("tip.json: unexpected"); }
+      set("archive-status", "from the genesis block through block " + t.height.toLocaleString("en-US") + ".");
+    }).catch(function () {});
+  })();
+</script>
 </body>
 </html>
